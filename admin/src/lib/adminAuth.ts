@@ -2,8 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 
 // We create a separate Supabase client instance specifically for the admin portal.
 // By using a different storageKey, it won't overwrite or conflict with the public user's session.
-const SUPABASE_URL = "https://utlbohehifxbommwarvm.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0bGJvaGVoaWZ4Ym9tbXdhcnZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMjkyNjMsImV4cCI6MjA5MzgwNTI2M30._Mjuj7VJKnJTUdIiX-h2zlgX3RK8qyIeqm8vwLRP3hU";
+export const SUPABASE_URL = "https://utlbohehifxbommwarvm.supabase.co";
+export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0bGJvaGVoaWZ4Ym9tbXdhcnZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMjkyNjMsImV4cCI6MjA5MzgwNTI2M30._Mjuj7VJKnJTUdIiX-h2zlgX3RK8qyIeqm8vwLRP3hU";
 
 export const adminSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {

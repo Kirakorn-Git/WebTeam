@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogIn, LogOut, User as UserIcon, Building2, GraduationCap, PartyPopper, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 
@@ -184,6 +184,7 @@ function RootComponent() {
           )}
         </main>
         <SiteFooter />
+        <Toaster />
       </div>
     </QueryClientProvider>
   );
@@ -193,11 +194,26 @@ function SiteHeader({ user }: { user: User | null }) {
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-lg">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-        <div className="flex items-center gap-2 font-bold shrink-0">
-          <span className="grid h-8 w-8 place-items-center rounded-lg text-primary-foreground" style={{ background: "var(--gradient-hero)" }}>
-            B
-          </span>
-          <span className="text-foreground text-lg hidden sm:inline">Botnoi Academy Admin</span>
+        <div className="flex items-center gap-6 shrink-0">
+          <Link to="/admin/dashboard" className="flex items-center gap-2 font-bold">
+            <span className="grid h-8 w-8 place-items-center rounded-lg text-primary-foreground" style={{ background: "var(--gradient-hero)" }}>
+              B
+            </span>
+            <span className="text-foreground text-lg hidden sm:inline">Botnoi Academy Admin</span>
+          </Link>
+          {user && (
+            <nav className="hidden md:flex gap-4 text-sm font-medium">
+              <Link to="/admin/dashboard" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Applicants
+              </Link>
+              <Link to="/admin/teams" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Teams
+              </Link>
+              <Link to="/admin/users" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Users
+              </Link>
+            </nav>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {user ? (

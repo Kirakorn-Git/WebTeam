@@ -9,10 +9,22 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as AdminTeamsRouteImport } from './routes/admin/teams'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminApplicantUidRouteImport } from './routes/admin/applicant/$uid'
 
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTeamsRoute = AdminTeamsRouteImport.update({
+  id: '/admin/teams',
+  path: '/admin/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
@@ -32,35 +44,73 @@ const AdminApplicantUidRoute = AdminApplicantUidRouteImport.update({
 export interface FileRoutesByFullPath {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/teams': typeof AdminTeamsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
 }
 export interface FileRoutesByTo {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/teams': typeof AdminTeamsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/teams': typeof AdminTeamsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/admin/dashboard' | '/admin/login' | '/admin/applicant/$uid'
+  fullPaths:
+    | '/admin/dashboard'
+    | '/admin/login'
+    | '/admin/teams'
+    | '/admin/users'
+    | '/admin/applicant/$uid'
   fileRoutesByTo: FileRoutesByTo
-  to: '/admin/dashboard' | '/admin/login' | '/admin/applicant/$uid'
-  id: '__root__' | '/admin/dashboard' | '/admin/login' | '/admin/applicant/$uid'
+  to:
+    | '/admin/dashboard'
+    | '/admin/login'
+    | '/admin/teams'
+    | '/admin/users'
+    | '/admin/applicant/$uid'
+  id:
+    | '__root__'
+    | '/admin/dashboard'
+    | '/admin/login'
+    | '/admin/teams'
+    | '/admin/users'
+    | '/admin/applicant/$uid'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminTeamsRoute: typeof AdminTeamsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminApplicantUidRoute: typeof AdminApplicantUidRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/teams': {
+      id: '/admin/teams'
+      path: '/admin/teams'
+      fullPath: '/admin/teams'
+      preLoaderRoute: typeof AdminTeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/admin/login'
@@ -88,6 +138,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminTeamsRoute: AdminTeamsRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminApplicantUidRoute: AdminApplicantUidRoute,
 }
 export const routeTree = rootRouteImport

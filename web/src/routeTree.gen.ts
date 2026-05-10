@@ -30,8 +30,11 @@ import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as TnUserIdRouteImport } from './routes/tn.$userId'
+import { Route as MentorTeamRouteImport } from './routes/mentor/team'
+import { Route as InternDashboardRouteImport } from './routes/intern/dashboard'
 import { Route as ChatConversationIdRouteImport } from './routes/chat/$conversationId'
 import { Route as ServicesUserIdSlugRouteImport } from './routes/services/$userId.$slug'
+import { Route as MentorTeamInternUidRouteImport } from './routes/mentor/team.$internUid'
 
 const WelcomeStudentRoute = WelcomeStudentRouteImport.update({
   id: '/welcome-student',
@@ -138,6 +141,16 @@ const TnUserIdRoute = TnUserIdRouteImport.update({
   path: '/tn/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MentorTeamRoute = MentorTeamRouteImport.update({
+  id: '/mentor/team',
+  path: '/mentor/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InternDashboardRoute = InternDashboardRouteImport.update({
+  id: '/intern/dashboard',
+  path: '/intern/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatConversationIdRoute = ChatConversationIdRouteImport.update({
   id: '/$conversationId',
   path: '/$conversationId',
@@ -147,6 +160,11 @@ const ServicesUserIdSlugRoute = ServicesUserIdSlugRouteImport.update({
   id: '/services/$userId/$slug',
   path: '/services/$userId/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MentorTeamInternUidRoute = MentorTeamInternUidRouteImport.update({
+  id: '/$internUid',
+  path: '/$internUid',
+  getParentRoute: () => MentorTeamRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -170,8 +188,11 @@ export interface FileRoutesByFullPath {
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/intern/dashboard': typeof InternDashboardRoute
+  '/mentor/team': typeof MentorTeamRouteWithChildren
   '/tn/$userId': typeof TnUserIdRoute
   '/chat/': typeof ChatIndexRoute
+  '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
   '/services/$userId/$slug': typeof ServicesUserIdSlugRoute
 }
 export interface FileRoutesByTo {
@@ -194,8 +215,11 @@ export interface FileRoutesByTo {
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/intern/dashboard': typeof InternDashboardRoute
+  '/mentor/team': typeof MentorTeamRouteWithChildren
   '/tn/$userId': typeof TnUserIdRoute
   '/chat': typeof ChatIndexRoute
+  '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
   '/services/$userId/$slug': typeof ServicesUserIdSlugRoute
 }
 export interface FileRoutesById {
@@ -220,8 +244,11 @@ export interface FileRoutesById {
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/intern/dashboard': typeof InternDashboardRoute
+  '/mentor/team': typeof MentorTeamRouteWithChildren
   '/tn/$userId': typeof TnUserIdRoute
   '/chat/': typeof ChatIndexRoute
+  '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
   '/services/$userId/$slug': typeof ServicesUserIdSlugRoute
 }
 export interface FileRouteTypes {
@@ -247,8 +274,11 @@ export interface FileRouteTypes {
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
+    | '/intern/dashboard'
+    | '/mentor/team'
     | '/tn/$userId'
     | '/chat/'
+    | '/mentor/team/$internUid'
     | '/services/$userId/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -271,8 +301,11 @@ export interface FileRouteTypes {
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
+    | '/intern/dashboard'
+    | '/mentor/team'
     | '/tn/$userId'
     | '/chat'
+    | '/mentor/team/$internUid'
     | '/services/$userId/$slug'
   id:
     | '__root__'
@@ -296,8 +329,11 @@ export interface FileRouteTypes {
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
+    | '/intern/dashboard'
+    | '/mentor/team'
     | '/tn/$userId'
     | '/chat/'
+    | '/mentor/team/$internUid'
     | '/services/$userId/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -321,6 +357,8 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SmeRegisterRoute: typeof SmeRegisterRoute
   WelcomeStudentRoute: typeof WelcomeStudentRoute
+  InternDashboardRoute: typeof InternDashboardRoute
+  MentorTeamRoute: typeof MentorTeamRouteWithChildren
   TnUserIdRoute: typeof TnUserIdRoute
   ServicesUserIdSlugRoute: typeof ServicesUserIdSlugRoute
 }
@@ -474,6 +512,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TnUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mentor/team': {
+      id: '/mentor/team'
+      path: '/mentor/team'
+      fullPath: '/mentor/team'
+      preLoaderRoute: typeof MentorTeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/intern/dashboard': {
+      id: '/intern/dashboard'
+      path: '/intern/dashboard'
+      fullPath: '/intern/dashboard'
+      preLoaderRoute: typeof InternDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat/$conversationId': {
       id: '/chat/$conversationId'
       path: '/$conversationId'
@@ -487,6 +539,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/services/$userId/$slug'
       preLoaderRoute: typeof ServicesUserIdSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/mentor/team/$internUid': {
+      id: '/mentor/team/$internUid'
+      path: '/$internUid'
+      fullPath: '/mentor/team/$internUid'
+      preLoaderRoute: typeof MentorTeamInternUidRouteImport
+      parentRoute: typeof MentorTeamRoute
     }
   }
 }
@@ -502,6 +561,18 @@ const ChatRouteChildren: ChatRouteChildren = {
 }
 
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
+
+interface MentorTeamRouteChildren {
+  MentorTeamInternUidRoute: typeof MentorTeamInternUidRoute
+}
+
+const MentorTeamRouteChildren: MentorTeamRouteChildren = {
+  MentorTeamInternUidRoute: MentorTeamInternUidRoute,
+}
+
+const MentorTeamRouteWithChildren = MentorTeamRoute._addFileChildren(
+  MentorTeamRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -523,6 +594,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SmeRegisterRoute: SmeRegisterRoute,
   WelcomeStudentRoute: WelcomeStudentRoute,
+  InternDashboardRoute: InternDashboardRoute,
+  MentorTeamRoute: MentorTeamRouteWithChildren,
   TnUserIdRoute: TnUserIdRoute,
   ServicesUserIdSlugRoute: ServicesUserIdSlugRoute,
 }

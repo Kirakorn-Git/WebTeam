@@ -220,7 +220,9 @@ const navLinks = [
   { to: "/apply", label: "Apply TN", roles: ["tn"] },
   { to: "/quiz", label: "Quiz", roles: ["tn"] },
   { to: "/onboarding", label: "Select Track", roles: ["tn"] },
+  { to: "/intern/dashboard", label: "Task Dashboard", roles: ["tn"] },
   { to: "/sme-register", label: "SME Register", roles: ["sme"] },
+  { to: "/mentor/team", label: "My Team", roles: ["sme"] },
   { to: "/chat", label: "Messages", roles: ["tn", "sme"] },
   { to: "/profile", label: "Profile", roles: ["tn", "sme"] },
 ] as const;
