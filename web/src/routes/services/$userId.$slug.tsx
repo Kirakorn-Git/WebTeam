@@ -1,0 +1,287 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+import { Loader2, ChevronLeft, MapPin, Mail, Phone, Briefcase, Star, Clock, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { MarkdownRenderer } from "@/components/editor/MarkdownRenderer";
+import { ReviewSection } from "@/components/reviews/ReviewSection";
+import { getOrCreateConversation } from "@/lib/chat";
+import { fetchServiceReviews } from "@/lib/reviews";
+import { toast } from "sonner";
+import { useState, useEffect } from "react";
+
+export const Route = createFileRoute("/services/$userId/$slug")({
+  head: () => ({ meta: [{ title: "Service Details — Botnoi Academy" }] }),
+  component: ServiceDetail,
+});
+
+async function fetchServiceData(userId: string, slug: string) {
+  // 1. Fetch the service
+  const { data: service, error: serviceError } = await supabase
+    .from("services")
+    .select("*")
+    .eq("uid", userId)
+    .eq("slug", slug)
+    .single();
+
+  if (serviceError) throw serviceError;
+
+  // 2. Fetch the user info (TN applications)
+  const { data: app } = await supabase
+    .from("applications")
+    .select("full_name, about, phone, track")
+    .eq("uid", userId)
+    .maybeSingle();
+
+  // 3. Fetch user email from public.users
+  const { data: user } = await supabase
+    .from("users")
+    .select("email")
+    .eq("uid", userId)
+    .maybeSingle();
+
+  // 4. Fetch other services by this TN
+  const { data: otherServices } = await supabase
+    .from("services")
+    .select("slug, title, price, images")
+    .eq("uid", userId)
+    .neq("slug", slug)
+    .limit(4);
+
+  // 5. Fetch reviews
+  const { reviews, comments } = await fetchServiceReviews(service.service_id);
+
+  return { service, user: { ...app, email: user?.email }, otherServices, reviews, comments };
+}
+
+function ServiceDetail() {
+  const { userId, slug } = Route.useParams();
+  const navigate = useNavigate();
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [role, setRole] = useState<string>("");
+  const [isStartingChat, setIsStartingChat] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setCurrentUser(session.user);
+        supabase.from('users').select('role').eq('uid', session.user.id).single().then(({ data }) => {
+          if (data) setRole(data.role);
+        });
+      }
+    });
+  }, []);
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["service", userId, slug],
+    queryFn: () => fetchServiceData(userId, slug),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (error || !data || !data.service) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50">
+        <h2 className="text-2xl font-bold text-zinc-800">Service Not Found</h2>
+        <p className="mt-2 text-zinc-500">The service you're looking for doesn't exist or has been removed.</p>
+        <Button className="mt-6" onClick={() => navigate({ to: "/" })}>Return Home</Button>
+      </div>
+    );
+  }
+
+  const { service, user } = data;
+  const fullName = user?.full_name || "Botnoi Student";
+  const trackLabel = user?.track ? user.track.replace("-", " ").toUpperCase() : "TRAINEE";
+
+  return (
+    <div className="min-h-screen bg-zinc-50 pb-20">
+      <header className="bg-white border-b border-zinc-200 sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
+          <Button variant="ghost" size="sm" className="text-zinc-500 hover:text-zinc-900 -ml-3" asChild>
+            <Link to={`/profile?userId=${userId}`}>
+              <ChevronLeft className="h-5 w-5 mr-1" /> Back to Profile
+            </Link>
+          </Button>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-6 py-10">
+        <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
+          {/* Left Column: Service Details */}
+          <div className="space-y-8">
+            <h1 className="text-3xl md:text-4xl font-black text-zinc-900 leading-tight">
+              {service.title}
+            </h1>
+
+            {/* Gallery */}
+            {service.images && service.images.length > 0 ? (
+              <div className="space-y-4">
+                <div className="aspect-video w-full overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100">
+                  <img src={service.images[0]} alt={service.title} className="h-full w-full object-cover" />
+                </div>
+                {service.images.length > 1 && (
+                  <div className="grid grid-cols-4 gap-4">
+                    {service.images.slice(1).map((img: string, i: number) => (
+                      <div key={i} className="aspect-video overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
+                        <img src={img} alt={`Gallery ${i+1}`} className="h-full w-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="aspect-video w-full overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100 flex items-center justify-center">
+                <Briefcase className="h-16 w-16 text-zinc-300" />
+              </div>
+            )}
+
+            {/* Description */}
+            <div className="bg-white rounded-3xl p-8 border border-zinc-200 shadow-sm">
+              <h2 className="text-xl font-bold text-zinc-900 mb-4 pb-4 border-b border-zinc-100">About This Service</h2>
+              {service.description_md ? (
+                <MarkdownRenderer content={service.description_md} />
+              ) : (
+                <p className="text-zinc-700 leading-relaxed whitespace-pre-wrap">{service.description}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Pricing & Provider */}
+          <div className="space-y-6">
+            {/* Pricing Card */}
+            <div className="bg-white rounded-3xl p-8 border border-zinc-200 shadow-xl shadow-zinc-200/50 sticky top-24">
+              <div className="text-zinc-500 font-bold uppercase tracking-widest text-sm mb-2">Starting Price</div>
+              <div className="text-4xl font-black text-zinc-900">
+                ฿{service.price.toLocaleString()}
+              </div>
+              
+              <div className="mt-8 space-y-4">
+                <div className="flex items-center gap-3 text-sm text-zinc-600 font-medium">
+                  <Clock className="h-5 w-5 text-primary" /> Delivery time varies
+                </div>
+                <div className="flex items-center gap-3 text-sm text-zinc-600 font-medium">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" /> High-quality guarantee
+                </div>
+              </div>
+
+              {role === 'sme' ? (
+                <Button 
+                  size="lg" 
+                  className="w-full mt-8 rounded-xl font-bold text-lg shadow-lg hover:scale-[1.02] transition-transform text-white" 
+                  style={{ background: "var(--gradient-hero)" }}
+                  onClick={async () => {
+                    if (!currentUser) return;
+                    setIsStartingChat(true);
+                    try {
+                      const convId = await getOrCreateConversation(currentUser.id, userId, service.service_id);
+                      navigate({ to: `/chat/${convId}` });
+                    } catch (error) {
+                      toast.error("Failed to start chat");
+                    } finally {
+                      setIsStartingChat(false);
+                    }
+                  }}
+                  disabled={isStartingChat}
+                >
+                  {isStartingChat ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
+                  Contact Provider
+                </Button>
+              ) : (
+                <Button size="lg" className="w-full mt-8 rounded-xl font-bold text-lg shadow-lg hover:scale-[1.02] transition-transform text-white" style={{ background: "var(--gradient-hero)" }} asChild>
+                  <a href={`mailto:${user?.email || ""}?subject=Inquiry about ${service.title}`}>
+                    Email Provider
+                  </a>
+                </Button>
+              )}
+            </div>
+
+            {/* Provider Info */}
+            <div className="bg-white rounded-3xl p-6 border border-zinc-200 shadow-sm">
+              <div className="flex items-center gap-4 mb-6">
+                <div className="h-16 w-16 rounded-full bg-zinc-100 flex items-center justify-center font-black text-2xl text-zinc-400">
+                  {fullName[0]}
+                </div>
+                <div>
+                  <div className="font-bold text-zinc-900 text-lg">{fullName}</div>
+                  <div className="text-xs font-bold text-primary mt-0.5 px-2 py-0.5 bg-primary/10 rounded-md inline-block uppercase tracking-wider">
+                    {trackLabel}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-sm text-zinc-600 line-clamp-3 mb-6">
+                {user?.about || "Top talent from Botnoi Academy."}
+              </p>
+
+              <div className="space-y-3 pt-6 border-t border-zinc-100">
+                {user?.email && (
+                  <div className="flex items-center gap-3 text-sm text-zinc-700">
+                    <Mail className="h-4 w-4 text-zinc-400" /> {user.email}
+                  </div>
+                )}
+                {user?.phone && (
+                  <div className="flex items-center gap-3 text-sm text-zinc-700">
+                    <Phone className="h-4 w-4 text-zinc-400" /> {user.phone}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Reviews Section */}
+        <ReviewSection 
+          serviceId={service.service_id}
+          serviceOwnerUid={userId}
+          reviews={data.reviews}
+          comments={data.comments}
+          currentUserUid={currentUser?.id}
+          currentUserRole={role}
+          onReviewAdded={() => refetch()}
+        />
+
+        {/* Other Services */}
+        {data.otherServices && data.otherServices.length > 0 && (
+          <div className="mt-20 border-t border-zinc-200 pt-16">
+            <h3 className="text-2xl font-black text-zinc-900 mb-8">More from {fullName}</h3>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {data.otherServices.map((s: any) => (
+                <Link 
+                  key={s.slug} 
+                  to={`/services/${userId}/${s.slug}`}
+                  className="group overflow-hidden flex flex-col rounded-[2rem] border-2 border-border bg-card shadow-sm transition-all hover:-translate-y-2 hover:border-primary hover:shadow-xl"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-secondary/30 relative shrink-0">
+                    {s.images && s.images.length > 0 ? (
+                      <img src={s.images[0]} alt={s.title} className="h-full w-full object-cover transition-transform group-hover:scale-110" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                        <Briefcase className="h-8 w-8 opacity-20" />
+                      </div>
+                    )}
+                    <div className="absolute top-4 right-4">
+                      <div className="bg-background/90 text-foreground font-black px-3 py-1 rounded-full text-xs shadow-sm backdrop-blur">
+                        ฿{s.price.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-5 flex flex-col flex-1">
+                    <h4 className="line-clamp-2 text-base font-black text-foreground group-hover:text-primary transition-colors flex-1">
+                      {s.title}
+                    </h4>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
