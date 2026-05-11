@@ -9,12 +9,23 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminTeamsRouteImport } from './routes/admin/teams'
+import { Route as AdminServicesRouteImport } from './routes/admin/services'
+import { Route as AdminProjectsRouteImport } from './routes/admin/projects'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
+import { Route as AdminChatRouteImport } from './routes/admin/chat'
+import { Route as AdminChatIndexRouteImport } from './routes/admin/chat/index'
+import { Route as AdminChatConversationIdRouteImport } from './routes/admin/chat/$conversationId'
 import { Route as AdminApplicantUidRouteImport } from './routes/admin/applicant/$uid'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
@@ -23,6 +34,16 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
 const AdminTeamsRoute = AdminTeamsRouteImport.update({
   id: '/admin/teams',
   path: '/admin/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminServicesRoute = AdminServicesRouteImport.update({
+  id: '/admin/services',
+  path: '/admin/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminProjectsRoute = AdminProjectsRouteImport.update({
+  id: '/admin/projects',
+  path: '/admin/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -35,6 +56,21 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
   path: '/admin/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminChatRoute = AdminChatRouteImport.update({
+  id: '/admin/chat',
+  path: '/admin/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminChatIndexRoute = AdminChatIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminChatRoute,
+} as any)
+const AdminChatConversationIdRoute = AdminChatConversationIdRouteImport.update({
+  id: '/$conversationId',
+  path: '/$conversationId',
+  getParentRoute: () => AdminChatRoute,
+} as any)
 const AdminApplicantUidRoute = AdminApplicantUidRouteImport.update({
   id: '/admin/applicant/$uid',
   path: '/admin/applicant/$uid',
@@ -42,54 +78,92 @@ const AdminApplicantUidRoute = AdminApplicantUidRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof IndexRoute
+  '/admin/chat': typeof AdminChatRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/projects': typeof AdminProjectsRoute
+  '/admin/services': typeof AdminServicesRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
+  '/admin/chat/$conversationId': typeof AdminChatConversationIdRoute
+  '/admin/chat/': typeof AdminChatIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/projects': typeof AdminProjectsRoute
+  '/admin/services': typeof AdminServicesRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
+  '/admin/chat/$conversationId': typeof AdminChatConversationIdRoute
+  '/admin/chat': typeof AdminChatIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/admin/chat': typeof AdminChatRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/projects': typeof AdminProjectsRoute
+  '/admin/services': typeof AdminServicesRoute
   '/admin/teams': typeof AdminTeamsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/applicant/$uid': typeof AdminApplicantUidRoute
+  '/admin/chat/$conversationId': typeof AdminChatConversationIdRoute
+  '/admin/chat/': typeof AdminChatIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
+    | '/admin/chat'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/projects'
+    | '/admin/services'
     | '/admin/teams'
     | '/admin/users'
     | '/admin/applicant/$uid'
+    | '/admin/chat/$conversationId'
+    | '/admin/chat/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/projects'
+    | '/admin/services'
     | '/admin/teams'
     | '/admin/users'
     | '/admin/applicant/$uid'
+    | '/admin/chat/$conversationId'
+    | '/admin/chat'
   id:
     | '__root__'
+    | '/'
+    | '/admin/chat'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/projects'
+    | '/admin/services'
     | '/admin/teams'
     | '/admin/users'
     | '/admin/applicant/$uid'
+    | '/admin/chat/$conversationId'
+    | '/admin/chat/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
+  AdminChatRoute: typeof AdminChatRouteWithChildren
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminProjectsRoute: typeof AdminProjectsRoute
+  AdminServicesRoute: typeof AdminServicesRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminApplicantUidRoute: typeof AdminApplicantUidRoute
@@ -97,6 +171,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/admin/users'
@@ -109,6 +190,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/teams'
       fullPath: '/admin/teams'
       preLoaderRoute: typeof AdminTeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/services': {
+      id: '/admin/services'
+      path: '/admin/services'
+      fullPath: '/admin/services'
+      preLoaderRoute: typeof AdminServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/projects': {
+      id: '/admin/projects'
+      path: '/admin/projects'
+      fullPath: '/admin/projects'
+      preLoaderRoute: typeof AdminProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/login': {
@@ -125,6 +220,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/chat': {
+      id: '/admin/chat'
+      path: '/admin/chat'
+      fullPath: '/admin/chat'
+      preLoaderRoute: typeof AdminChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/chat/': {
+      id: '/admin/chat/'
+      path: '/'
+      fullPath: '/admin/chat/'
+      preLoaderRoute: typeof AdminChatIndexRouteImport
+      parentRoute: typeof AdminChatRoute
+    }
+    '/admin/chat/$conversationId': {
+      id: '/admin/chat/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/admin/chat/$conversationId'
+      preLoaderRoute: typeof AdminChatConversationIdRouteImport
+      parentRoute: typeof AdminChatRoute
+    }
     '/admin/applicant/$uid': {
       id: '/admin/applicant/$uid'
       path: '/admin/applicant/$uid'
@@ -135,9 +251,27 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminChatRouteChildren {
+  AdminChatConversationIdRoute: typeof AdminChatConversationIdRoute
+  AdminChatIndexRoute: typeof AdminChatIndexRoute
+}
+
+const AdminChatRouteChildren: AdminChatRouteChildren = {
+  AdminChatConversationIdRoute: AdminChatConversationIdRoute,
+  AdminChatIndexRoute: AdminChatIndexRoute,
+}
+
+const AdminChatRouteWithChildren = AdminChatRoute._addFileChildren(
+  AdminChatRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
+  AdminChatRoute: AdminChatRouteWithChildren,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminProjectsRoute: AdminProjectsRoute,
+  AdminServicesRoute: AdminServicesRoute,
   AdminTeamsRoute: AdminTeamsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminApplicantUidRoute: AdminApplicantUidRoute,

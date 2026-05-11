@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { adminSupabase } from "./adminAuth";
 
 export const uploadImage = async (file: File, bucket: string = "service-images") => {
   try {
@@ -6,7 +6,7 @@ export const uploadImage = async (file: File, bucket: string = "service-images")
     const fileName = `${Date.now()}-${Math.floor(Math.random() * 1000)}.${fileExt}`;
     const filePath = `${fileName}`;
 
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await adminSupabase.storage
       .from(bucket)
       .upload(filePath, file, {
         cacheControl: '3600',
@@ -20,7 +20,7 @@ export const uploadImage = async (file: File, bucket: string = "service-images")
       throw uploadError;
     }
 
-    const { data: { publicUrl } } = supabase.storage
+    const { data: { publicUrl } } = adminSupabase.storage
       .from(bucket)
       .getPublicUrl(filePath);
 
@@ -39,7 +39,7 @@ export const deleteImage = async (url: string, bucket: string = "service-images"
     
     if (!filePath) return;
 
-    const { error } = await supabase.storage
+    const { error } = await adminSupabase.storage
       .from(bucket)
       .remove([filePath]);
 

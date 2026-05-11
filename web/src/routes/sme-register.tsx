@@ -85,7 +85,7 @@ function SMERegister() {
       if (error) throw error;
       
       toast.success("SME Profile created successfully!");
-      navigate({ to: "/profile" });
+      navigate({ to: "/sme-plans" });
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Failed to create SME profile");

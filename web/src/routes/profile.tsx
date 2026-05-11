@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useSearch, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useState, useRef } from "react";
-import { User, Award, Target, TrendingUp, Github, Linkedin, Globe, Mail, Phone, GraduationCap, Briefcase, Sparkles, Pencil, Link2, Loader2, Clock, CheckCircle2, XCircle, Plus, Trash2, ExternalLink, Image as ImageIcon, Camera, Upload, X, MapPin, Building2 } from "lucide-react";
+import { User, Award, Target, TrendingUp, Github, Linkedin, Globe, Mail, Phone, GraduationCap, Briefcase, Sparkles, Pencil, Link2, Loader2, Clock, CheckCircle2, XCircle, Plus, Trash2, ExternalLink, Image as ImageIcon, Camera, Upload, X, MapPin, Building2, Zap, Star, Rocket, Gem } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { uploadImage } from "@/lib/storage";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profile — Botnoi Academy" }] }),
@@ -61,6 +62,20 @@ async function fetchServices(userId: string) {
   return data;
 }
 
+async function fetchSMEProjects(userId: string) {
+  const { data, error } = await supabase
+    .from("sme_projects")
+    .select(`
+      *,
+      mentor:sme_profiles!sme_projects_mentor_uid_fkey(full_name, company_name)
+    `)
+    .eq("sme_uid", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data;
+}
+
 function Profile() {
   const { userId } = useSearch({ from: "/profile" });
   const queryClient = useQueryClient();
@@ -69,6 +84,7 @@ function Profile() {
   const { data: profile, isLoading: isProfileLoading } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => fetchUserProfile(userId),
+    enabled: typeof window !== "undefined"
   });
 
   const profileUserId = profile?.uid;
@@ -80,7 +96,13 @@ function Profile() {
   const { data: services, isLoading: isServicesLoading } = useQuery({
     queryKey: ["services", profileUserId],
     queryFn: () => fetchServices(profileUserId!),
-    enabled: !!profileUserId && isTNView && appData?.status === "approved" && !!appData?.track,
+    enabled: typeof window !== "undefined" && !!profileUserId && isTNView && appData?.status === "approved" && !!appData?.track,
+  });
+
+  const { data: projects, isLoading: isProjectsLoading } = useQuery({
+    queryKey: ["sme-projects", profileUserId],
+    queryFn: () => fetchSMEProjects(profileUserId!),
+    enabled: typeof window !== "undefined" && !!profileUserId && isSMEView,
   });
 
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
@@ -119,7 +141,7 @@ function Profile() {
   }
 
   if (isSMEView) {
-    return <SMEProfileView sme={appData} email={profile.email} isOwner={isOwner} />;
+    return <SMEProfileView sme={appData} email={profile.email} isOwner={isOwner} projects={projects} isLoadingProjects={isProjectsLoading} />;
   }
 
   // TN Variables
@@ -331,7 +353,33 @@ function Profile() {
 // ==========================================
 // SME Profile View
 // ==========================================
-function SMEProfileView({ sme, email, isOwner }: any) {
+function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: any) {
+  const getPackageIcon = (plan: string) => {
+    switch (plan) {
+      case 'Basic': return <Star className="h-4 w-4 text-yellow-500" />;
+      case 'Pro': return <Rocket className="h-4 w-4 text-blue-500" />;
+      case 'Pro SME': return <Gem className="h-4 w-4 text-purple-500" />;
+      default: return <Zap className="h-4 w-4 text-zinc-500" />;
+    }
+  };
+
+  const getPackageColor = (plan: string) => {
+    switch (plan) {
+      case 'Basic': return 'bg-yellow-50 text-yellow-700 border-yellow-200';
+      case 'Pro': return 'bg-blue-50 text-blue-700 border-blue-200';
+      case 'Pro SME': return 'bg-purple-50 text-purple-700 border-purple-200';
+      default: return 'bg-zinc-100 text-zinc-600 border-zinc-200';
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'accepted': return 'bg-blue-100 text-blue-700 border-blue-200';
+      case 'completed': return 'bg-green-100 text-green-700 border-green-200';
+      default: return 'bg-zinc-100 text-zinc-700 border-zinc-200';
+    }
+  };
+
   return (
     <div className="bg-zinc-50 min-h-screen pb-20">
       <div className="mx-auto max-w-5xl px-6 py-12">
@@ -342,11 +390,26 @@ function SMEProfileView({ sme, email, isOwner }: any) {
               <div className="h-32 w-32 overflow-hidden rounded-2xl border-4 border-white shadow-lg bg-white grid place-items-center">
                 <span className="text-5xl font-black text-zinc-300">{sme.full_name[0]}</span>
               </div>
+              {isOwner && (
+                <div className="flex gap-2">
+                  <Button variant="outline" className="rounded-xl font-bold" asChild>
+                    <Link to="/sme-plans">
+                      Change Plan
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </div>
             
             <div className="grid gap-8 md:grid-cols-[1fr_300px]">
               <div>
-                <h1 className="text-3xl font-black text-zinc-900">{sme.company_name}</h1>
+                <div className="flex items-center gap-3 mb-2">
+                  <h1 className="text-3xl font-black text-zinc-900">{sme.company_name}</h1>
+                  <Badge className={cn("rounded-lg flex items-center gap-1.5 py-1 px-3 border", getPackageColor(sme.package_plan || 'Free'))}>
+                    {getPackageIcon(sme.package_plan || 'Free')}
+                    <span className="font-bold">{sme.package_plan || 'Free'} Plan</span>
+                  </Badge>
+                </div>
                 <div className="text-lg font-medium text-zinc-500 flex items-center gap-2 mt-1">
                   <Building2 className="h-5 w-5" /> {sme.business_type}
                 </div>
@@ -354,6 +417,54 @@ function SMEProfileView({ sme, email, isOwner }: any) {
                 <div className="mt-8">
                   <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-400 mb-3">About the Company</h3>
                   <p className="text-zinc-700 leading-relaxed whitespace-pre-wrap">{sme.description}</p>
+                </div>
+
+                <div className="mt-12">
+                  <h3 className="text-xl font-black text-zinc-900 mb-6 flex items-center gap-2">
+                    <Briefcase className="h-6 w-6 text-primary" /> Project History
+                  </h3>
+                  
+                  {isLoadingProjects ? (
+                    <div className="flex py-10 items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : projects && projects.length > 0 ? (
+                    <div className="space-y-4">
+                      {projects.map((project: any) => (
+                        <div key={project.project_id} className="p-6 rounded-2xl border-2 border-zinc-100 hover:border-primary/20 transition-all group">
+                          <div className="flex justify-between items-start mb-4">
+                            <div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <Badge className={cn("rounded-lg font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 border", getStatusColor(project.status))}>
+                                  {project.status}
+                                </Badge>
+                                <span className="text-xs text-zinc-400 font-medium">Submitted {new Date(project.created_at).toLocaleDateString()}</span>
+                              </div>
+                              <p className="text-zinc-700 line-clamp-2 text-sm leading-relaxed">{project.description}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Mentor</p>
+                              <p className="text-sm font-black text-zinc-900">{project.mentor?.full_name || "Assigning..."}</p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2 pt-4 border-t border-zinc-50">
+                            {project.requirements?.map((req: string) => (
+                              <span key={req} className="text-[10px] font-bold text-zinc-500 bg-zinc-50 px-2 py-1 rounded-md capitalize">
+                                {req.replace(/_/g, ' ')}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-10 rounded-3xl border-2 border-dashed border-zinc-100 text-center">
+                      <p className="text-zinc-400 font-medium italic">No projects yet. Go to Marketplace to submit requirements.</p>
+                      <Button variant="link" className="mt-2 font-bold text-primary" asChild>
+                        <Link to="/jobs">Explore Marketplace</Link>
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
               

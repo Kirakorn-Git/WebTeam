@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { adminSupabase } from './adminAuth';
 
 export interface Conversation {
   conversation_id: string;
@@ -28,7 +28,7 @@ export interface Message {
 }
 
 export async function fetchConversations(currentUserUid: string, role: string) {
-  const { data: convs, error } = await supabase
+  const { data: convs, error } = await adminSupabase
     .from('conversations')
     .select(`
       *,
@@ -43,56 +43,48 @@ export async function fetchConversations(currentUserUid: string, role: string) {
   // Fetch other users' profiles
   const otherUids = convs.map((c: any) => (role === 'SME' || role === 'MENTOR') ? c.tn_uid : c.sme_uid);
   
-  const { data: smeData } = await supabase.from('sme_profiles').select('uid, company_name, full_name').in('uid', otherUids);
-  const { data: tnData } = await supabase.from('applications').select('uid, full_name').in('uid', otherUids);
+  const { data: smeData } = await adminSupabase.from('sme_profiles').select('uid, company_name, full_name').in('uid', otherUids);
+  const { data: tnData } = await adminSupabase.from('applications').select('uid, full_name').in('uid', otherUids);
   
   // Fetch last messages
   const convIds = convs.map((c: any) => c.conversation_id);
-  // We can't easily DISTINCT ON in supabase js, so we just fetch the latest message for each manually or in a view.
-  // Given standard supabase, let's just fetch all messages for these convs, sorted, and group in JS (or just the latest 100).
-  // Actually, better: we just do a separate query.
-  const { data: lastMsgs } = await supabase
+
+  const { data: messages } = await adminSupabase
     .from('messages')
     .select('*')
     .in('conversation_id', convIds)
     .order('created_at', { ascending: false });
 
   return convs.map((c: any) => {
-    const otherUid = (role === 'SME' || role === 'MENTOR') ? c.tn_uid : c.sme_uid;
-    let name = "Unknown User";
-    let userRole = (role === 'SME' || role === 'MENTOR') ? 'TN' : 'SME';
-
-    if (userRole === 'SME') {
-      const p = smeData?.find(s => s.uid === otherUid);
-      if (p) name = p.company_name || p.full_name;
-    } else {
-      const p = tnData?.find(t => t.uid === otherUid);
-      if (p) name = p.full_name;
-    }
-
-    const lastMessage = lastMsgs?.find(m => m.conversation_id === c.conversation_id);
-
+    const otherUserUid = (role === 'SME' || role === 'MENTOR') ? c.tn_uid : c.sme_uid;
+    const smeProfile = smeData?.find(s => s.uid === otherUserUid);
+    const tnProfile = tnData?.find(t => t.uid === otherUserUid);
+    
     return {
       ...c,
-      other_user: { uid: otherUid, name, role: userRole },
-      last_message: lastMessage
-    } as Conversation;
+      other_user: {
+        uid: otherUserUid,
+        name: smeProfile ? (smeProfile.company_name || smeProfile.full_name) : (tnProfile?.full_name || 'User'),
+        role: smeProfile ? 'SME' : 'TN'
+      },
+      last_message: messages?.find(m => m.conversation_id === c.conversation_id)
+    };
   });
 }
 
 export async function fetchMessages(conversationId: string) {
-  const { data, error } = await supabase
+  const { data, error } = await adminSupabase
     .from('messages')
     .select('*')
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
 
   if (error) throw error;
-  return data as Message[];
+  return data;
 }
 
 export async function sendMessage(conversationId: string, senderUid: string, content: string) {
-  const { data, error } = await supabase
+  const { data, error } = await adminSupabase
     .from('messages')
     .insert({
       conversation_id: conversationId,
@@ -104,17 +96,17 @@ export async function sendMessage(conversationId: string, senderUid: string, con
 
   if (error) throw error;
 
-  // Update last_message_at
-  await supabase
+  // Update last_message_at in conversation
+  await adminSupabase
     .from('conversations')
     .update({ last_message_at: new Date().toISOString() })
     .eq('conversation_id', conversationId);
 
-  return data as Message;
+  return data;
 }
 
 export async function markMessagesAsRead(conversationId: string, currentUserUid: string) {
-  await supabase
+  await adminSupabase
     .from('messages')
     .update({ is_read: true })
     .eq('conversation_id', conversationId)
@@ -123,7 +115,7 @@ export async function markMessagesAsRead(conversationId: string, currentUserUid:
 }
 
 export async function getOrCreateConversation(smeUid: string, tnUid: string, serviceId: string) {
-  const { data: existing, error: searchError } = await supabase
+  const { data: existing, error: searchError } = await adminSupabase
     .from('conversations')
     .select('conversation_id')
     .eq('sme_uid', smeUid)
@@ -134,7 +126,7 @@ export async function getOrCreateConversation(smeUid: string, tnUid: string, ser
   if (searchError) throw searchError;
   if (existing) return existing.conversation_id;
 
-  const { data: newConv, error: insertError } = await supabase
+  const { data: newConv, error: insertError } = await adminSupabase
     .from('conversations')
     .insert({
       sme_uid: smeUid,
@@ -151,7 +143,7 @@ export async function getOrCreateConversation(smeUid: string, tnUid: string, ser
 
 export async function getUnreadCount(currentUserUid: string) {
   // First get all conversations for this user
-  const { data: convs } = await supabase
+  const { data: convs } = await adminSupabase
     .from('conversations')
     .select('conversation_id')
     .or(`tn_uid.eq.${currentUserUid},sme_uid.eq.${currentUserUid}`);
@@ -160,7 +152,7 @@ export async function getUnreadCount(currentUserUid: string) {
 
   const convIds = convs.map(c => c.conversation_id);
 
-  const { count, error } = await supabase
+  const { count, error } = await adminSupabase
     .from('messages')
     .select('*', { count: 'exact', head: true })
     .eq('is_read', false)

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeStudentRouteImport } from './routes/welcome-student'
 import { Route as SmeRegisterRouteImport } from './routes/sme-register'
+import { Route as SmePlansRouteImport } from './routes/sme-plans'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ScreeningRouteImport } from './routes/screening'
 import { Route as RoleSelectRouteImport } from './routes/role-select'
@@ -44,6 +45,11 @@ const WelcomeStudentRoute = WelcomeStudentRouteImport.update({
 const SmeRegisterRoute = SmeRegisterRouteImport.update({
   id: '/sme-register',
   path: '/sme-register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmePlansRoute = SmePlansRouteImport.update({
+  id: '/sme-plans',
+  path: '/sme-plans',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/role-select': typeof RoleSelectRoute
   '/screening': typeof ScreeningRoute
   '/signup': typeof SignupRoute
+  '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/role-select': typeof RoleSelectRoute
   '/screening': typeof ScreeningRoute
   '/signup': typeof SignupRoute
+  '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/role-select': typeof RoleSelectRoute
   '/screening': typeof ScreeningRoute
   '/signup': typeof SignupRoute
+  '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/role-select'
     | '/screening'
     | '/signup'
+    | '/sme-plans'
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/role-select'
     | '/screening'
     | '/signup'
+    | '/sme-plans'
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
@@ -326,6 +337,7 @@ export interface FileRouteTypes {
     | '/role-select'
     | '/screening'
     | '/signup'
+    | '/sme-plans'
     | '/sme-register'
     | '/welcome-student'
     | '/chat/$conversationId'
@@ -355,6 +367,7 @@ export interface RootRouteChildren {
   RoleSelectRoute: typeof RoleSelectRoute
   ScreeningRoute: typeof ScreeningRoute
   SignupRoute: typeof SignupRoute
+  SmePlansRoute: typeof SmePlansRoute
   SmeRegisterRoute: typeof SmeRegisterRoute
   WelcomeStudentRoute: typeof WelcomeStudentRoute
   InternDashboardRoute: typeof InternDashboardRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/sme-register'
       fullPath: '/sme-register'
       preLoaderRoute: typeof SmeRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sme-plans': {
+      id: '/sme-plans'
+      path: '/sme-plans'
+      fullPath: '/sme-plans'
+      preLoaderRoute: typeof SmePlansRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -592,6 +612,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoleSelectRoute: RoleSelectRoute,
   ScreeningRoute: ScreeningRoute,
   SignupRoute: SignupRoute,
+  SmePlansRoute: SmePlansRoute,
   SmeRegisterRoute: SmeRegisterRoute,
   WelcomeStudentRoute: WelcomeStudentRoute,
   InternDashboardRoute: InternDashboardRoute,

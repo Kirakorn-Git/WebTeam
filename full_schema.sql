@@ -51,6 +51,20 @@ create table public.sme_profiles (
   description text,
   email text,
   phone text,
+  package_plan text default 'Free',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create table public.sme_projects (
+  project_id uuid primary key default gen_random_uuid(),
+  sme_uid text not null references public.sme_profiles(uid) on delete cascade,
+  mentor_uid text references public.sme_profiles(uid) on delete set null,
+  description text not null,
+  requirements text[] default '{}',
+  package_plan text not null,
+  status text default 'pending' check (status in ('pending', 'accepted', 'completed', 'cancelled')),
+  accepted_at timestamp with time zone,
+  completed_at timestamp with time zone,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -211,14 +225,17 @@ create policy "Public view services" on public.services for select using (true);
 create policy "Users manage own services" on public.services for all using (uid = auth.uid()::text);
 
 -- Chat & Reviews RLS
-create policy "Participants view conversations" on public.conversations for select using (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text);
-create policy "Participants manage conversations" on public.conversations for all using (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text);
+create policy "Participants view conversations" on public.conversations for select using (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text or public.is_admin());
+create policy "Participants manage conversations" on public.conversations for all using (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text or public.is_admin());
 
-create policy "Participants view messages" on public.messages for select using (exists (select 1 from public.conversations where conversation_id = messages.conversation_id and (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text)));
-create policy "Participants send messages" on public.messages for insert with check (exists (select 1 from public.conversations where conversation_id = messages.conversation_id and (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text)));
+create policy "Participants view messages" on public.messages for select using (exists (select 1 from public.conversations where conversation_id = messages.conversation_id and (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text)) or public.is_admin());
+create policy "Participants send messages" on public.messages for insert with check (exists (select 1 from public.conversations where conversation_id = messages.conversation_id and (tn_uid = auth.uid()::text or sme_uid = auth.uid()::text)) or public.is_admin());
 
 create policy "Public view reviews" on public.reviews for select using (true);
 create policy "SME manage own reviews" on public.reviews for all using (sme_uid = auth.uid()::text);
+
+create policy "Public view projects" on public.sme_projects for select using (true);
+create policy "SME manage own projects" on public.sme_projects for all using (sme_uid = auth.uid()::text or mentor_uid = auth.uid()::text or public.is_admin());
 
 create policy "Public view comments" on public.comments for select using (true);
 create policy "Auth users post comments" on public.comments for insert with check (auth.uid() is not null);

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
-import { Loader2, ChevronLeft, MapPin, Mail, Phone, Briefcase, Star, Clock, CheckCircle2 } from "lucide-react";
+import { Loader2, ChevronLeft, MapPin, Mail, Phone, Briefcase, Star, Clock, CheckCircle2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/editor/MarkdownRenderer";
 import { ReviewSection } from "@/components/reviews/ReviewSection";
@@ -27,14 +27,12 @@ async function fetchServiceData(userId: string, slug: string) {
   if (serviceError) throw serviceError;
 
   // 2. Fetch team info if this service belongs to a team
-  // Check if owner is a mentor
   let { data: team } = await supabase
     .from("teams")
     .select("*, team_members(uid)")
     .eq("mentor_uid", userId)
     .maybeSingle();
 
-  // If not a mentor, check if they are a member
   if (!team) {
     const { data: memberData } = await supabase
       .from("team_members")
@@ -52,7 +50,7 @@ async function fetchServiceData(userId: string, slug: string) {
     }
   }
 
-  // 3. Fetch team members details if team exists
+  // 3. Fetch team members details
   let teamMembers: any[] = [];
   if (team && team.team_members && team.team_members.length > 0) {
     const memberUids = team.team_members.map((m: any) => m.uid);
@@ -64,15 +62,23 @@ async function fetchServiceData(userId: string, slug: string) {
   }
 
   // 4. Fetch the user info (Provider display)
+  // Try applications first (TNs)
   const { data: app } = await supabase
     .from("applications")
     .select("full_name, about, phone, track")
     .eq("uid", userId)
     .maybeSingle();
 
+  // Then try sme_profiles (SMEs/Mentors)
+  const { data: smeProfile } = await supabase
+    .from("sme_profiles")
+    .select("full_name, company_name, description, phone")
+    .eq("uid", userId)
+    .maybeSingle();
+
   const { data: user } = await supabase
     .from("users")
-    .select("email")
+    .select("email, role")
     .eq("uid", userId)
     .maybeSingle();
 
@@ -81,7 +87,13 @@ async function fetchServiceData(userId: string, slug: string) {
 
   return { 
     service, 
-    user: { ...app, email: user?.email }, 
+    user: { 
+      full_name: app?.full_name || smeProfile?.full_name || smeProfile?.company_name || "Botnoi Provider",
+      about: app?.about || smeProfile?.description || "",
+      phone: app?.phone || smeProfile?.phone || "",
+      track: app?.track || user?.role || "General",
+      email: user?.email 
+    }, 
     team, 
     teamMembers,
     reviews, 

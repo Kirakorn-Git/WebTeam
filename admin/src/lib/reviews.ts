@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { adminSupabase } from './adminAuth';
 
 export interface Review {
   review_id: string;
@@ -29,7 +29,7 @@ export interface Comment {
 
 export async function fetchServiceReviews(serviceId: string) {
   // Fetch reviews with SME details
-  const { data: reviews, error: reviewError } = await supabase
+  const { data: reviews, error: reviewError } = await adminSupabase
     .from('reviews')
     .select(`
       *,
@@ -49,7 +49,7 @@ export async function fetchServiceReviews(serviceId: string) {
   const reviewIds = reviews.map((r: any) => r.review_id);
 
   // Fetch comments for these reviews
-  const { data: comments, error: commentError } = await supabase
+  const { data: comments, error: commentError } = await adminSupabase
     .from('comments')
     .select('*')
     .in('review_id', reviewIds)
@@ -58,19 +58,17 @@ export async function fetchServiceReviews(serviceId: string) {
   if (commentError) throw commentError;
 
   // We need to fetch author names for comments. 
-  // Author could be SME or TN. We fetch from users table, which might not have full names,
-  // but we can query applications and sme_profiles.
   const authorUids = [...new Set((comments || []).map((c: any) => c.author_uid))];
   
   let authorProfiles: Record<string, {name: string, role: string}> = {};
   if (authorUids.length > 0) {
-    const { data: usersData } = await supabase
+    const { data: usersData } = await adminSupabase
       .from('users')
       .select('uid, role')
       .in('uid', authorUids);
 
-    const { data: smeData } = await supabase.from('sme_profiles').select('uid, full_name, company_name').in('uid', authorUids);
-    const { data: tnData } = await supabase.from('applications').select('uid, full_name').in('uid', authorUids);
+    const { data: smeData } = await adminSupabase.from('sme_profiles').select('uid, full_name, company_name').in('uid', authorUids);
+    const { data: tnData } = await adminSupabase.from('applications').select('uid, full_name').in('uid', authorUids);
 
     usersData?.forEach((u: any) => {
       let name = "Unknown User";
@@ -101,58 +99,30 @@ export async function fetchServiceReviews(serviceId: string) {
 
   const formattedComments = (comments || []).map((c: any) => ({
     ...c,
-    author_profile: authorProfiles[c.author_uid] || { name: "Unknown", role: "TN" }
+    author_profile: authorProfiles[c.author_uid] || { name: 'Unknown User', role: 'USER' }
   }));
 
-  return { reviews: formattedReviews as Review[], comments: formattedComments as Comment[] };
+  return { reviews: formattedReviews, comments: formattedComments };
 }
 
-export async function submitReview(serviceId: string, smeUid: string, rating: number, body: string) {
-  // Upsert review (Supabase handles UNIQUE constraint via ON CONFLICT if we use upsert, but we can also just check and update)
-  // Let's check first to be safe
-  const { data: existing } = await supabase
+export async function addReview(review: Omit<Review, 'review_id' | 'created_at'>) {
+  const { data, error } = await adminSupabase
     .from('reviews')
-    .select('review_id')
-    .eq('service_id', serviceId)
-    .eq('sme_uid', smeUid)
-    .maybeSingle();
-
-  if (existing) {
-    const { data, error } = await supabase
-      .from('reviews')
-      .update({ rating, body })
-      .eq('review_id', existing.review_id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  } else {
-    const { data, error } = await supabase
-      .from('reviews')
-      .insert({ service_id: serviceId, sme_uid: smeUid, rating, body })
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  }
-}
-
-export async function submitComment(reviewId: string, authorUid: string, body: string, parentId: string | null = null) {
-  const { data, error } = await supabase
-    .from('comments')
-    .insert({ review_id: reviewId, author_uid: authorUid, body, parent_id: parentId })
+    .insert(review)
     .select()
     .single();
-  
+
   if (error) throw error;
   return data;
 }
 
-export async function deleteComment(commentId: string) {
-  const { error } = await supabase
+export async function addComment(comment: Omit<Comment, 'comment_id' | 'created_at' | 'deleted_at'>) {
+  const { data, error } = await adminSupabase
     .from('comments')
-    .update({ deleted_at: new Date().toISOString() })
-    .eq('comment_id', commentId);
-  
+    .insert(comment)
+    .select()
+    .single();
+
   if (error) throw error;
+  return data;
 }

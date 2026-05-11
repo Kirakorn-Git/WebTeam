@@ -221,6 +221,15 @@ function SiteHeader({ user, role }: { user: User | null; role: string | null }) 
               <Link to="/admin/teams" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                 Teams
               </Link>
+              <Link to="/admin/services" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Services
+              </Link>
+              <Link to="/admin/projects" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Projects
+              </Link>
+              <Link to="/admin/chat" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                Messages
+              </Link>
               {role === "ADMIN" && (
                 <Link to="/admin/users" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                   Users
