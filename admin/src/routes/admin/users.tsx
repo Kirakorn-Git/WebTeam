@@ -19,19 +19,58 @@ function AdminUsers() {
   const [users, setUsers] = useState<any[]>([]);
   const [adminEmails, setAdminEmails] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   
   // Add Role Modal
   const [addOpen, setAddOpen] = useState(false);
   const [emailInput, setEmailInput] = useState("");
-  const [selectedRole, setSelectedRole] = useState("sme");
+  const [selectedRole, setSelectedRole] = useState("MENTOR");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchData();
+    checkAuthAndFetch();
   }, []);
 
+  const checkAuthAndFetch = async () => {
+    try {
+      setLoading(true);
+      const { data: { session } } = await adminSupabase.auth.getSession();
+      if (!session) {
+        window.location.href = "/admin/login";
+        return;
+      }
+
+      const { data: userData } = await adminSupabase
+        .from("users")
+        .select("role")
+        .eq("uid", session.user.id)
+        .maybeSingle();
+
+      if (userData?.role !== "ADMIN") {
+        // Fallback to admin_users check
+        const { data: adminUser } = await adminSupabase
+          .from("admin_users")
+          .select("email")
+          .eq("email", session.user.email)
+          .single();
+
+        if (!adminUser) {
+          setIsAuthorized(false);
+          setLoading(false);
+          return;
+        }
+      }
+
+      setIsAuthorized(true);
+      await fetchData();
+    } catch (err) {
+      console.error(err);
+      setIsAuthorized(false);
+      setLoading(false);
+    }
+  };
+
   const fetchData = async () => {
-    setLoading(true);
     try {
       // Fetch users
       const { data: usersData, error: usersError } = await adminSupabase
@@ -89,35 +128,34 @@ function AdminUsers() {
         
         finalUid = authData.user.id;
 
-        // Insert into public.users table
-        const { error: insertError } = await adminSupabase.from("users").insert({
+        // Upsert into public.users — trigger may have already created the row
+        const { error: insertError } = await adminSupabase.from("users").upsert({
           uid: finalUid,
           email: emailInput,
           auth_provider: "email",
-          role: selectedRole === "admin" ? "admin" : selectedRole,
-        });
+          role: selectedRole,
+        }, { onConflict: "uid" });
 
         if (insertError) {
-          // If inserting into users table fails, we just show error. The user is in auth but not public.users.
           console.error("DB Insert Error:", insertError);
           throw new Error("User created in Auth, but failed to save in public.users. Make sure you applied the latest SQL RLS policy.");
         }
       }
 
       // Handle Admin role
-      if (selectedRole === "admin") {
+      if (selectedRole === "ADMIN") {
         const { error } = await adminSupabase.from("admin_users").insert({ email: emailInput });
         if (error && error.code !== "23505") throw error; // Ignore already exists
         toast.success(mode === "create" ? "Admin user created successfully!" : "Admin role granted.");
       } 
-      // Handle SME role (if assign mode, we need to update existing)
-      else if (selectedRole === "sme" && mode === "assign") {
-        const { data, error } = await adminSupabase.from("users").update({ role: "sme" }).eq("email", emailInput).select();
+      // Handle other roles (if assign mode, we need to update existing)
+      else if (mode === "assign") {
+        const { data, error } = await adminSupabase.from("users").update({ role: selectedRole }).eq("email", emailInput).select();
         if (error) throw error;
         if (!data || data.length === 0) throw new Error("User has not registered yet. Ask them to sign up first.");
-        toast.success("Mentor (SME) role granted.");
-      } else if (selectedRole === "sme" && mode === "create") {
-        toast.success("Mentor (SME) created successfully!");
+        toast.success(`${selectedRole} role granted.`);
+      } else {
+        toast.success(`${selectedRole} created successfully!`);
       }
 
       setAddOpen(false);
@@ -136,6 +174,21 @@ function AdminUsers() {
     (u.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     (adminEmails.includes(u.email) && "admin".includes(searchQuery.toLowerCase()))
   );
+
+  if (isAuthorized === false) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
+        <Shield className="h-12 w-12 text-red-500 mb-4" />
+        <h2 className="text-2xl font-bold text-zinc-900">Access Denied</h2>
+        <p className="text-zinc-500 mt-2 max-w-md">
+          You do not have permission to manage users. This page is restricted to System Administrators only.
+        </p>
+        <Button className="mt-6" onClick={() => window.location.href = "/admin/dashboard"}>
+          Back to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -190,10 +243,11 @@ function AdminUsers() {
                       </td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider
-                          ${user.role === 'sme' ? 'bg-blue-100 text-blue-800' : 
-                            user.role === 'tn' ? 'bg-emerald-100 text-emerald-800' : 
+                          ${user.role === 'MENTOR' ? 'bg-blue-100 text-blue-800' : 
+                            user.role === 'SME' ? 'bg-amber-100 text-amber-800' :
+                            user.role === 'TN' ? 'bg-emerald-100 text-emerald-800' : 
                             'bg-zinc-100 text-zinc-800'}`}>
-                          {user.role || 'student'}
+                          {user.role || 'STUDENT'}
                         </span>
                       </td>
                       <td className="px-6 py-4">
@@ -267,8 +321,10 @@ function AdminUsers() {
                     <SelectValue placeholder="Select Role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="sme">Mentor (SME)</SelectItem>
-                    <SelectItem value="admin">System Admin</SelectItem>
+                    <SelectItem value="MENTOR">Mentor (พี่เลี้ยง TN)</SelectItem>
+                    <SelectItem value="TN">TN (เด็กฝึกงาน)</SelectItem>
+                    <SelectItem value="SME">SME (ผู้จ้างงาน)</SelectItem>
+                    <SelectItem value="ADMIN">System Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

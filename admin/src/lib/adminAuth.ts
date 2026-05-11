@@ -21,21 +21,25 @@ export const signInAdmin = async (email: string, password: string) => {
   const { data, error } = await adminSupabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   
-  if (data.user.email !== "phoovadetnoobdev@gmail.com") {
-    await adminSupabase.auth.signOut();
-    throw new Error("Access denied");
-  }
-
-  // Verify against admin_users table
-  const { data: adminUser, error: adminError } = await adminSupabase
-    .from("admin_users")
-    .select("email")
-    .eq("email", data.user.email)
+  // Verify role in users table
+  const { data: userRecord, error: userError } = await adminSupabase
+    .from("users")
+    .select("role, email")
+    .eq("uid", data.user.id)
     .single();
 
-  if (adminError || !adminUser) {
-    await adminSupabase.auth.signOut();
-    throw new Error("Access denied");
+  if (userError || !userRecord || !['ADMIN', 'MENTOR'].includes(userRecord.role)) {
+    // Fallback: check admin_users table for backward compatibility or initial setup
+    const { data: adminUser } = await adminSupabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", data.user.email)
+      .single();
+
+    if (!adminUser) {
+      await adminSupabase.auth.signOut();
+      throw new Error("Access denied: You do not have permission to access the Admin Portal.");
+    }
   }
   
   adminSession.set(data.user.email);

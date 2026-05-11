@@ -92,8 +92,8 @@ export function ReviewSection({
     ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1) 
     : 0;
 
-  const canComment = !!currentUserUid && (currentUserRole === 'sme' || currentUserUid === serviceOwnerUid);
-  const canReview = currentUserRole === 'sme';
+  const canComment = !!currentUserUid && (currentUserRole === 'SME' || currentUserUid === serviceOwnerUid);
+  const canReview = currentUserRole === 'SME';
 
   return (
     <div className="mt-16 pt-12 border-t border-zinc-200">

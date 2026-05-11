@@ -50,7 +50,7 @@ export function CommentItem({
           <div className="flex items-center justify-between gap-4 mb-1">
             <div className="font-bold text-sm text-zinc-900">
               {isDeleted ? '[Deleted User]' : comment.author_profile?.name}
-              {!isDeleted && comment.author_profile?.role === 'tn' && (
+              {!isDeleted && comment.author_profile?.role === 'TN' && (
                 <span className="ml-2 text-[10px] uppercase tracking-wider bg-primary/10 text-primary px-1.5 py-0.5 rounded font-bold">Owner</span>
               )}
             </div>

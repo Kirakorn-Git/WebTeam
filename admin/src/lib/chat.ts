@@ -41,7 +41,7 @@ export async function fetchConversations(currentUserUid: string, role: string) {
   if (!convs || convs.length === 0) return [];
 
   // Fetch other users' profiles
-  const otherUids = convs.map((c: any) => role === 'sme' ? c.tn_uid : c.sme_uid);
+  const otherUids = convs.map((c: any) => (role === 'SME' || role === 'MENTOR') ? c.tn_uid : c.sme_uid);
   
   const { data: smeData } = await supabase.from('sme_profiles').select('uid, company_name, full_name').in('uid', otherUids);
   const { data: tnData } = await supabase.from('applications').select('uid, full_name').in('uid', otherUids);
@@ -58,11 +58,11 @@ export async function fetchConversations(currentUserUid: string, role: string) {
     .order('created_at', { ascending: false });
 
   return convs.map((c: any) => {
-    const otherUid = role === 'sme' ? c.tn_uid : c.sme_uid;
+    const otherUid = (role === 'SME' || role === 'MENTOR') ? c.tn_uid : c.sme_uid;
     let name = "Unknown User";
-    let userRole = role === 'sme' ? 'tn' : 'sme';
+    let userRole = (role === 'SME' || role === 'MENTOR') ? 'TN' : 'SME';
 
-    if (userRole === 'sme') {
+    if (userRole === 'SME') {
       const p = smeData?.find(s => s.uid === otherUid);
       if (p) name = p.company_name || p.full_name;
     } else {

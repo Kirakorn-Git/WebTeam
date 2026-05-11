@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin/teams")({
 function AdminTeams() {
   const [loading, setLoading] = useState(true);
   const [teams, setTeams] = useState<any[]>([]);
-  const [smes, setSmes] = useState<any[]>([]);
+  const [mentors, setMentors] = useState<any[]>([]);
   const [tns, setTns] = useState<any[]>([]);
   
   // Create Team Modal
@@ -42,9 +42,9 @@ function AdminTeams() {
       const { data: users, error: usersError } = await adminSupabase.from("users").select("uid, email, role");
       if (usersError) throw usersError;
       
-      const smeUsers = users?.filter((u: any) => u.role === "sme") || [];
-      const tnUsers = users?.filter((u: any) => u.role === "tn") || [];
-      setSmes(smeUsers);
+      const mentorUsers = users?.filter((u: any) => u.role === "MENTOR") || [];
+      const tnUsers = users?.filter((u: any) => u.role === "TN") || [];
+      setMentors(mentorUsers);
       setTns(tnUsers);
 
       // Fetch teams
@@ -169,7 +169,7 @@ function AdminTeams() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {teams.map(team => {
-            const mentor = smes.find(s => s.uid === team.mentor_uid);
+            const mentor = mentors.find(m => m.uid === team.mentor_uid);
             return (
               <div key={team.team_id} className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm flex flex-col">
                 <div className="flex items-start justify-between mb-4">
@@ -209,7 +209,7 @@ function AdminTeams() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create New Team</DialogTitle>
-              <DialogDescription>Assign a Mentor (SME) to lead this team.</DialogDescription>
+              <DialogDescription>Assign a Mentor to lead this team.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreateTeam} className="space-y-4 pt-4">
               <div className="space-y-2">
@@ -220,11 +220,11 @@ function AdminTeams() {
                 <Label>Assign Mentor</Label>
                 <Select value={selectedMentor} onValueChange={setSelectedMentor} required>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select an SME" />
+                    <SelectValue placeholder="Select a Mentor" />
                   </SelectTrigger>
                   <SelectContent>
-                    {smes.map(sme => (
-                      <SelectItem key={sme.uid} value={sme.uid}>{sme.email}</SelectItem>
+                    {mentors.map(mentor => (
+                      <SelectItem key={mentor.uid} value={mentor.uid}>{mentor.email}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

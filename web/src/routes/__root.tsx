@@ -217,14 +217,14 @@ function RootComponent() {
 const navLinks = [
   { to: "/", label: "Home", roles: ["all"] },
   { to: "/jobs", label: "Marketplace", roles: ["all"] },
-  { to: "/apply", label: "Apply TN", roles: ["tn"] },
-  { to: "/quiz", label: "Quiz", roles: ["tn"] },
-  { to: "/onboarding", label: "Select Track", roles: ["tn"] },
-  { to: "/intern/dashboard", label: "Task Dashboard", roles: ["tn"] },
-  { to: "/sme-register", label: "SME Register", roles: ["sme"] },
-  { to: "/mentor/team", label: "My Team", roles: ["sme"] },
-  { to: "/chat", label: "Messages", roles: ["tn", "sme"] },
-  { to: "/profile", label: "Profile", roles: ["tn", "sme"] },
+  { to: "/apply", label: "Apply TN", roles: ["TN"] },
+  { to: "/quiz", label: "Quiz", roles: ["TN"] },
+  { to: "/onboarding", label: "Select Track", roles: ["TN"] },
+  { to: "/intern/dashboard", label: "Task Dashboard", roles: ["TN"] },
+  { to: "/sme-register", label: "SME Register", roles: ["SME"] },
+  { to: "/mentor/team", label: "My Team", roles: ["MENTOR"] },
+  { to: "/chat", label: "Messages", roles: ["TN", "SME", "MENTOR"] },
+  { to: "/profile", label: "Profile", roles: ["TN", "SME", "MENTOR"] },
 ] as const;
 
 function SiteHeader({ user }: { user: User | null }) {
@@ -242,7 +242,7 @@ function SiteHeader({ user }: { user: User | null }) {
         const cached = localStorage.getItem(cacheKey);
         if (cached) setProgress(JSON.parse(cached));
 
-        if (role === "tn") {
+        if (role === "TN") {
           const { data: app } = await supabase.from("applications").select("uid, quiz_score, track").eq("uid", user.id).maybeSingle();
           const newProgress = {
             hasApplication: !!app,
@@ -251,14 +251,14 @@ function SiteHeader({ user }: { user: User | null }) {
           };
           setProgress(newProgress);
           localStorage.setItem(cacheKey, JSON.stringify(newProgress));
-        } else if (role === "sme") {
+        } else if (role === "SME" || role === "MENTOR") {
           const { data: sme } = await supabase.from("sme_profiles").select("uid").eq("uid", user.id).maybeSingle();
           const newProgress = { hasSmeProfile: !!sme };
           setProgress(newProgress);
           localStorage.setItem(cacheKey, JSON.stringify(newProgress));
         }
 
-        if (role === "tn" || role === "sme") {
+        if (role === "TN" || role === "SME" || role === "MENTOR") {
           getUnreadCount(user.id).then(count => setUnreadCount(count));
         }
       }
@@ -270,18 +270,18 @@ function SiteHeader({ user }: { user: User | null }) {
     }
   }, [user]);
 
-  const userRole = localRole || "student";
+  const userRole = localRole || "STUDENT";
   
   const filteredLinks = navLinks.filter(link => {
     if (!user && !link.roles.includes("all")) return false; // Unauth only sees "all"
     
-    if (!link.roles.includes("all") && !link.roles.includes(userRole)) return false;
+    if (!link.roles.includes("all") && !link.roles.includes(userRole as any)) return false;
 
     if (progress) {
       if (link.to === "/apply" && progress.hasApplication) return false;
       if (link.to === "/quiz" && progress.hasQuizScore) return false;
       if (link.to === "/onboarding" && progress.hasTrack) return false;
-      if (link.to === "/sme-register" && userRole === "sme" && progress.hasSmeProfile) return false;
+      if (link.to === "/sme-register" && userRole === "SME" && progress.hasSmeProfile) return false;
     }
 
     return true;

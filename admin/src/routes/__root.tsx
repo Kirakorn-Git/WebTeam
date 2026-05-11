@@ -119,6 +119,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const [user, setUser] = useState<User | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [isCheckingRole, setIsCheckingRole] = useState(true);
 
   useEffect(() => {
@@ -141,6 +142,7 @@ function RootComponent() {
         checkUserStatus(currentUser);
       } else {
         setIsCheckingRole(false);
+        setUserRole(null);
       }
     });
 
@@ -158,7 +160,17 @@ function RootComponent() {
         if (!["/admin/login"].includes(path)) {
           window.location.href = "/admin/login";
         }
+        return;
       }
+
+      // Fetch user role
+      const { data: userData } = await adminSupabase
+        .from("users")
+        .select("role")
+        .eq("uid", currentUser.id)
+        .maybeSingle();
+      
+      setUserRole(userData?.role || "ADMIN"); // Default to ADMIN if in admin_users but not in users table yet
     } catch (err) {
       console.error("Error in checkUserStatus:", err);
       const path = window.location.pathname;
@@ -173,7 +185,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen flex flex-col">
-        <SiteHeader user={user} />
+        <SiteHeader user={user} role={userRole} />
         <main className="flex-1">
           {isCheckingRole ? (
             <div className="flex h-[60vh] items-center justify-center">
@@ -190,7 +202,7 @@ function RootComponent() {
   );
 }
 
-function SiteHeader({ user }: { user: User | null }) {
+function SiteHeader({ user, role }: { user: User | null; role: string | null }) {
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-lg">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
@@ -209,9 +221,11 @@ function SiteHeader({ user }: { user: User | null }) {
               <Link to="/admin/teams" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                 Teams
               </Link>
-              <Link to="/admin/users" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
-                Users
-              </Link>
+              {role === "ADMIN" && (
+                <Link to="/admin/users" className="text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
+                  Users
+                </Link>
+              )}
             </nav>
           )}
         </div>

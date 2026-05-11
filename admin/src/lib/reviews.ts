@@ -74,7 +74,7 @@ export async function fetchServiceReviews(serviceId: string) {
 
     usersData?.forEach((u: any) => {
       let name = "Unknown User";
-      if (u.role === 'sme') {
+      if (u.role === 'SME') {
         const p = smeData?.find(s => s.uid === u.uid);
         if (p) name = p.company_name || p.full_name;
       } else {
@@ -101,7 +101,7 @@ export async function fetchServiceReviews(serviceId: string) {
 
   const formattedComments = (comments || []).map((c: any) => ({
     ...c,
-    author_profile: authorProfiles[c.author_uid] || { name: "Unknown", role: "tn" }
+    author_profile: authorProfiles[c.author_uid] || { name: "Unknown", role: "TN" }
   }));
 
   return { reviews: formattedReviews as Review[], comments: formattedComments as Comment[] };

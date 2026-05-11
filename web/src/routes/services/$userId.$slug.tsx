@@ -26,32 +26,67 @@ async function fetchServiceData(userId: string, slug: string) {
 
   if (serviceError) throw serviceError;
 
-  // 2. Fetch the user info (TN applications)
+  // 2. Fetch team info if this service belongs to a team
+  // Check if owner is a mentor
+  let { data: team } = await supabase
+    .from("teams")
+    .select("*, team_members(uid)")
+    .eq("mentor_uid", userId)
+    .maybeSingle();
+
+  // If not a mentor, check if they are a member
+  if (!team) {
+    const { data: memberData } = await supabase
+      .from("team_members")
+      .select("team_id")
+      .eq("uid", userId)
+      .maybeSingle();
+    
+    if (memberData) {
+      const { data: teamData } = await supabase
+        .from("teams")
+        .select("*, team_members(uid)")
+        .eq("team_id", memberData.team_id)
+        .maybeSingle();
+      team = teamData;
+    }
+  }
+
+  // 3. Fetch team members details if team exists
+  let teamMembers: any[] = [];
+  if (team && team.team_members && team.team_members.length > 0) {
+    const memberUids = team.team_members.map((m: any) => m.uid);
+    const { data: members } = await supabase
+      .from("applications")
+      .select("uid, full_name, track")
+      .in("uid", memberUids);
+    teamMembers = members || [];
+  }
+
+  // 4. Fetch the user info (Provider display)
   const { data: app } = await supabase
     .from("applications")
     .select("full_name, about, phone, track")
     .eq("uid", userId)
     .maybeSingle();
 
-  // 3. Fetch user email from public.users
   const { data: user } = await supabase
     .from("users")
     .select("email")
     .eq("uid", userId)
     .maybeSingle();
 
-  // 4. Fetch other services by this TN
-  const { data: otherServices } = await supabase
-    .from("services")
-    .select("slug, title, price, images")
-    .eq("uid", userId)
-    .neq("slug", slug)
-    .limit(4);
-
   // 5. Fetch reviews
   const { reviews, comments } = await fetchServiceReviews(service.service_id);
 
-  return { service, user: { ...app, email: user?.email }, otherServices, reviews, comments };
+  return { 
+    service, 
+    user: { ...app, email: user?.email }, 
+    team, 
+    teamMembers,
+    reviews, 
+    comments 
+  };
 }
 
 function ServiceDetail() {
@@ -95,9 +130,10 @@ function ServiceDetail() {
     );
   }
 
-  const { service, user } = data;
-  const fullName = user?.full_name || "Botnoi Student";
-  const trackLabel = user?.track ? user.track.replace("-", " ").toUpperCase() : "TRAINEE";
+  const { service, user, team, teamMembers } = data;
+  const fullName = team?.name || user?.full_name || "Botnoi Student";
+  const trackLabel = team ? "TEAM" : (user?.track ? user.track.replace("-", " ").toUpperCase() : "TRAINEE");
+  const chatTargetUid = team?.mentor_uid || userId;
 
   return (
     <div className="min-h-screen bg-zinc-50 pb-20">
@@ -150,6 +186,35 @@ function ServiceDetail() {
                 <p className="text-zinc-700 leading-relaxed whitespace-pre-wrap">{service.description}</p>
               )}
             </div>
+
+            {/* Team Members Section */}
+            {team && teamMembers.length > 0 && (
+              <div className="bg-white rounded-3xl p-8 border border-zinc-200 shadow-sm">
+                <h2 className="text-xl font-bold text-zinc-900 mb-6 flex items-center gap-2">
+                  <Users className="h-6 w-6 text-primary" />
+                  Team Members (Trainees)
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {teamMembers.map((member: any) => (
+                    <Link 
+                      key={member.uid} 
+                      to={`/profile?userId=${member.uid}`}
+                      className="flex items-center gap-3 p-3 rounded-2xl border border-zinc-100 hover:border-primary/50 hover:bg-primary/5 transition-all group"
+                    >
+                      <div className="h-10 w-10 rounded-full bg-zinc-100 flex items-center justify-center font-bold text-zinc-400 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                        {member.full_name[0]}
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm text-zinc-900">{member.full_name}</div>
+                        <div className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">
+                          {member.track?.replace("-", " ")}
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Pricing & Provider */}
@@ -170,7 +235,7 @@ function ServiceDetail() {
                 </div>
               </div>
 
-              {role === 'sme' ? (
+              {role === 'SME' ? (
                 <Button 
                   size="lg" 
                   className="w-full mt-8 rounded-xl font-bold text-lg shadow-lg hover:scale-[1.02] transition-transform text-white" 
@@ -179,7 +244,8 @@ function ServiceDetail() {
                     if (!currentUser) return;
                     setIsStartingChat(true);
                     try {
-                      const convId = await getOrCreateConversation(currentUser.id, userId, service.service_id);
+                      // Chat target is the Mentor if it's a team service
+                      const convId = await getOrCreateConversation(currentUser.id, chatTargetUid, service.service_id);
                       navigate({ to: `/chat/${convId}` });
                     } catch (error) {
                       toast.error("Failed to start chat");
@@ -216,7 +282,7 @@ function ServiceDetail() {
               </div>
 
               <p className="text-sm text-zinc-600 line-clamp-3 mb-6">
-                {user?.about || "Top talent from Botnoi Academy."}
+                {team ? `This service is provided by ${team.name}, led by a Mentor and a team of talented Trainees.` : (user?.about || "Top talent from Botnoi Academy.")}
               </p>
 
               <div className="space-y-3 pt-6 border-t border-zinc-100">

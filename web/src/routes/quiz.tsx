@@ -40,9 +40,9 @@ function Quiz() {
           return;
         }
         
-        // Ensure role is tn
+        // Ensure role is TN
         const role = localStorage.getItem(`user_role_${user.id}`) || user.user_metadata?.role;
-        if (role !== "tn") {
+        if (role !== "TN") {
           toast.error("Only Trainees (TN) can access the quiz.");
           navigate({ to: "/profile" });
           return;

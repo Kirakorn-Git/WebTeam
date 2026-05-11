@@ -38,15 +38,15 @@ async function fetchUserProfile(targetUserId?: string) {
 
   // Get user role
   const { data: user } = await supabase.from("users").select("role, email").eq("uid", uid).maybeSingle();
-  const role = user?.role || "tn";
+  const role = user?.role || "TN";
   const userEmail = user?.email || "";
 
-  if (role === "sme") {
+  if (role === "SME" || role === "MENTOR") {
     const { data: sme } = await supabase.from("sme_profiles").select("*").eq("uid", uid).maybeSingle();
-    return { type: "sme", role: "sme", isOwner, email: userEmail, uid, data: sme };
+    return { type: "sme", role, isOwner, email: userEmail, uid, data: sme };
   } else {
     const { data: tn } = await supabase.from("applications").select("*").eq("uid", uid).maybeSingle();
-    return { type: "tn", role: "tn", isOwner, email: userEmail, uid, data: tn };
+    return { type: "tn", role, isOwner, email: userEmail, uid, data: tn };
   }
 }
 
@@ -73,14 +73,14 @@ function Profile() {
 
   const profileUserId = profile?.uid;
   const isOwner = profile?.isOwner;
-  const isSME = profile?.type === "sme";
-  const isTN = profile?.type === "tn";
+  const isSMEView = profile?.type === "sme";
+  const isTNView = profile?.type === "tn";
   const appData = profile?.data;
 
   const { data: services, isLoading: isServicesLoading } = useQuery({
     queryKey: ["services", profileUserId],
     queryFn: () => fetchServices(profileUserId!),
-    enabled: !!profileUserId && isTN && appData?.status === "approved" && !!appData?.track,
+    enabled: !!profileUserId && isTNView && appData?.status === "approved" && !!appData?.track,
   });
 
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
@@ -118,7 +118,7 @@ function Profile() {
     );
   }
 
-  if (isSME) {
+  if (isSMEView) {
     return <SMEProfileView sme={appData} email={profile.email} isOwner={isOwner} />;
   }
 

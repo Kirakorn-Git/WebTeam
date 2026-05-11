@@ -15,7 +15,7 @@ function RoleSelectPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
-  const handleSelectRole = async (role: "tn" | "sme") => {
+  const handleSelectRole = async (role: "TN" | "SME") => {
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
@@ -48,7 +48,7 @@ function RoleSelectPage() {
       localStorage.setItem(`user_role_${user.id}`, role);
       toast.success("Role selected successfully!");
 
-      if (role === "tn") {
+      if (role === "TN") {
         navigate({ to: "/apply" });
       } else {
         navigate({ to: "/sme-register" });
@@ -98,7 +98,7 @@ function RoleSelectPage() {
               size="lg" 
               className="w-full rounded-xl" 
               disabled={loading}
-              onClick={() => handleSelectRole("tn")}
+              onClick={() => handleSelectRole("TN")}
             >
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Select TN"}
               <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -124,7 +124,7 @@ function RoleSelectPage() {
               variant="outline"
               className="w-full rounded-xl border-2 hover:bg-blue-500 hover:text-white hover:border-blue-500" 
               disabled={loading}
-              onClick={() => handleSelectRole("sme")}
+              onClick={() => handleSelectRole("SME")}
             >
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Select SME"}
               <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />

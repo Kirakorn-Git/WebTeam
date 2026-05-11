@@ -34,11 +34,11 @@ function SMERegister() {
           return;
         }
 
-        // Verify role is sme
+        // Verify role is SME
         const { data: userData } = await supabase.from("users").select("role").eq("uid", user.id).single();
         const role = userData?.role || user.user_metadata?.role;
         
-        if (role !== "sme") {
+        if (role !== "SME") {
           toast.error("Only SMEs can access this page.");
           navigate({ to: "/profile" });
           return;
