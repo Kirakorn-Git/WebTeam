@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { adminSupabase, adminSession } from "@/lib/adminAuth";
-import { CheckCircle2, Clock, XCircle, Loader2, Building2, User, Briefcase, Zap, Star, Rocket, Gem, Check, ChevronDown } from "lucide-react";
+import { CheckCircle2, Clock, XCircle, Loader2, Building2, User, Briefcase, Zap, Star, Rocket, Gem, Check, ChevronDown, MessageCircle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,6 +20,7 @@ function AdminProjects() {
   const [projects, setProjects] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isStartingChat, setIsStartingChat] = useState<string | null>(null);
 
   useEffect(() => {
     checkAdmin();
@@ -53,6 +54,54 @@ function AdminProjects() {
     }
   };
 
+  const handleChatWithSME = async (smeUid: string, serviceId: string, projectId: string) => {
+    if (!currentUser) return;
+    setIsStartingChat(projectId);
+    try {
+      // In this context, the Mentor is the 'tn_uid' in the conversation logic
+      // Check if conversation exists
+      const { data: existing } = await adminSupabase
+        .from('conversations')
+        .select('conversation_id')
+        .eq('sme_uid', smeUid)
+        .eq('tn_uid', currentUser.uid)
+        .eq('service_id', serviceId)
+        .maybeSingle();
+
+      let conversationId = existing?.conversation_id;
+
+      if (!conversationId) {
+        const { data: newConv, error } = await adminSupabase
+          .from('conversations')
+          .insert({
+            sme_uid: smeUid,
+            tn_uid: currentUser.uid,
+            service_id: serviceId,
+            last_message_at: new Date().toISOString()
+          })
+          .select('conversation_id')
+          .single();
+        
+        if (error) throw error;
+        conversationId = newConv.conversation_id;
+      }
+
+      // Use absolute URL for the main web app (handle different dev ports)
+      const baseUrl = window.location.port === '5174' 
+        ? window.location.origin.replace(':5174', ':5173') 
+        : window.location.port === '8080'
+          ? window.location.origin.replace(':8080', ':8081')
+          : window.location.origin;
+        
+      window.open(`${baseUrl}/chat/${conversationId}`, '_blank');
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to start chat");
+    } finally {
+      setIsStartingChat(null);
+    }
+  };
+
   const fetchMentors = async () => {
     const { data } = await adminSupabase
       .from("users")
@@ -80,10 +129,11 @@ function AdminProjects() {
   const fetchProjects = async () => {
     setLoading(true);
     try {
-      // Fetch projects first
+      // Fetch projects first - Only hired projects (New System)
       const { data: projectsData, error: projectsError } = await adminSupabase
         .from("sme_projects")
         .select("*")
+        .not("service_id", "is", null)
         .order("created_at", { ascending: false });
         
       if (projectsError) throw projectsError;
@@ -114,7 +164,7 @@ function AdminProjects() {
       if (serviceIds.length > 0) {
         const { data: sData } = await adminSupabase
           .from("services")
-          .select("service_id, title")
+          .select("service_id, title, slug")
           .in("service_id", serviceIds);
         servicesData = sData || [];
       }
@@ -142,8 +192,9 @@ function AdminProjects() {
 
   const handleUpdateStatus = async (projectId: string, status: string, mentorUid?: string) => {
     let confirmMsg = "";
-    if (status === 'waiting') confirmMsg = 'Assign this mentor and wait for confirmation?';
-    else if (status === 'accepted') confirmMsg = 'Confirm acceptance of this project?';
+    if (status === 'pending') confirmMsg = 'Move this project back to Pending Review?';
+    else if (status === 'waiting') confirmMsg = 'Confirm setting this project to Waiting?';
+    else if (status === 'accepted') confirmMsg = 'Set project as Active/In Progress?';
     else if (status === 'completed') confirmMsg = 'Mark project as completed?';
     else if (status === 'cancelled') confirmMsg = 'Cancel this project?';
     
@@ -238,15 +289,6 @@ function AdminProjects() {
                         {getPackageIcon(project.package_plan)}
                         <span className="font-bold">{project.package_plan} Plan</span>
                       </Badge>
-                      {project.status === 'pending' && currentUser?.role === 'ADMIN' && (
-                        <Button 
-                          onClick={() => handleUpdateStatus(project.project_id, 'accepted')}
-                          className="rounded-xl font-bold"
-                          style={{ background: "var(--gradient-hero)" }}
-                        >
-                          <Check className="mr-2 h-4 w-4" /> Accept Project
-                        </Button>
-                      )}
                       {project.status === 'waiting' && (currentUser?.role === 'ADMIN' || currentUser?.uid === project.mentor_uid) && (
                         <Button 
                           onClick={() => handleUpdateStatus(project.project_id, 'accepted')}
@@ -255,13 +297,33 @@ function AdminProjects() {
                           <Check className="mr-2 h-4 w-4" /> {currentUser?.uid === project.mentor_uid ? 'Confirm & Accept' : 'Admin Accept'}
                         </Button>
                       )}
-                      {project.status === 'accepted' && (currentUser?.role === 'ADMIN' || currentUser?.uid === project.mentor_uid) && (
-                        <Button 
-                          onClick={() => handleUpdateStatus(project.project_id, 'completed')}
-                          className="rounded-xl font-bold bg-green-600 hover:bg-green-700 text-white"
-                        >
-                          <CheckCircle2 className="mr-2 h-4 w-4" /> Complete Project
-                        </Button>
+                      {(project.status === 'pending' || project.status === 'accepted' || (project.status === 'waiting' && currentUser?.role === 'ADMIN') || project.status === 'completed' || project.status === 'cancelled') && (currentUser?.role === 'ADMIN' || currentUser?.uid === project.mentor_uid) && (
+                        <div className="flex gap-2">
+                          <Select onValueChange={(val) => handleUpdateStatus(project.project_id, val)} value={project.status}>
+                            <SelectTrigger className="w-[160px] rounded-xl font-bold bg-zinc-900 text-white h-10 border-none shadow-lg">
+                              <SelectValue placeholder="Update Status" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-2 shadow-xl">
+                              <SelectItem value="pending" className="font-bold text-zinc-600">Pending Review</SelectItem>
+                              <SelectItem value="waiting" className="font-bold text-yellow-600">Waiting Confirmation</SelectItem>
+                              <SelectItem value="accepted" className="font-bold text-blue-600">Active / In Progress</SelectItem>
+                              <SelectItem value="completed" className="font-bold text-green-600">Mark Completed</SelectItem>
+                              <SelectItem value="cancelled" className="font-bold text-red-600">Cancel Project</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          
+                          {(currentUser?.uid === project.mentor_uid || currentUser?.role === 'ADMIN') && project.service_id && (
+                            <Button 
+                              variant="outline" 
+                              className="rounded-xl font-bold border-2"
+                              onClick={() => handleChatWithSME(project.sme_uid, project.service_id, project.project_id)}
+                              disabled={isStartingChat === project.project_id}
+                            >
+                              {isStartingChat === project.project_id ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4 mr-2" />}
+                              Chat with SME
+                            </Button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -272,7 +334,15 @@ function AdminProjects() {
                       {project.service && (
                         <div className="bg-zinc-50 rounded-2xl p-4 border border-zinc-100 mb-4">
                           <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Hired Service</h4>
-                          <p className="font-black text-zinc-900">{project.service.title}</p>
+                          <a 
+                            href={`${window.location.port === '5174' ? window.location.origin.replace(':5174', ':5173') : window.location.port === '8080' ? window.location.origin.replace(':8080', ':8081') : window.location.origin}/services/${project.mentor_uid}/${project.service.slug}`} 
+                            target="_blank" 
+                            rel="noreferrer"
+                            className="font-black text-zinc-900 hover:text-primary transition-colors flex items-center gap-2 group"
+                          >
+                            {project.service.title}
+                            <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          </a>
                         </div>
                       )}
                       <div>
@@ -295,35 +365,44 @@ function AdminProjects() {
                     </div>
 
                     <div className="space-y-6 border-l pl-8">
-                      <div>
-                        <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Assigned Mentor</h4>
-                        {project.mentor ? (
-                          <div className="flex items-center gap-3 p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
-                              {project.mentor.full_name?.[0]}
+                        <div className="flex flex-col items-start md:items-end gap-2">
+                          <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Assigned Mentor</h4>
+                          {project.mentor ? (
+                            <div className="flex flex-col gap-3 w-full">
+                              <div className="flex items-center gap-3 p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+                                  {project.mentor.full_name?.[0]}
+                                </div>
+                                <div className="flex-1">
+                                  <p className="font-bold text-zinc-900 text-sm">{project.mentor.full_name}</p>
+                                  <p className="text-xs text-zinc-500">
+                                    {project.status === 'waiting' ? 'Pending Confirmation' : 'Project Lead'}
+                                  </p>
+                                </div>
+                                {currentUser?.role === 'ADMIN' && (project.status === 'pending' || project.status === 'waiting') ? (
+                                  <Select onValueChange={(val) => handleUpdateStatus(project.project_id, 'waiting', val)}>
+                                    <SelectTrigger className="w-8 h-8 p-0 border-none bg-transparent shadow-none hover:bg-zinc-100 rounded-full">
+                                      <ChevronDown className="h-4 w-4 text-zinc-400" />
+                                    </SelectTrigger>
+                                    <SelectContent align="end" className="rounded-xl border-2 shadow-xl">
+                                      {mentors.map(m => (
+                                        <SelectItem key={m.uid} value={m.uid} className="rounded-lg py-2.5 font-medium">
+                                          {m.full_name}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                ) : null}
+                              </div>
+                              {project.service && (
+                                <Button variant="outline" size="sm" className="w-full rounded-xl text-xs font-bold" asChild>
+                                  <a href={`${window.location.port === '5174' ? window.location.origin.replace(':5174', ':5173') : window.location.port === '8080' ? window.location.origin.replace(':8080', ':8081') : window.location.origin}/services/${project.mentor_uid}/${project.service.slug}`} target="_blank" rel="noreferrer">
+                                    View Service Details <ExternalLink className="ml-2 h-3 w-3" />
+                                  </a>
+                                </Button>
+                              )}
                             </div>
-                            <div className="flex-1">
-                              <p className="font-bold text-zinc-900 text-sm">{project.mentor.full_name}</p>
-                              <p className="text-xs text-zinc-500">
-                                {project.status === 'waiting' ? 'Pending Confirmation' : 'Project Lead'}
-                              </p>
-                            </div>
-                            {currentUser?.role === 'ADMIN' && (project.status === 'pending' || project.status === 'waiting') ? (
-                              <Select onValueChange={(val) => handleUpdateStatus(project.project_id, 'waiting', val)}>
-                                <SelectTrigger className="w-8 h-8 p-0 border-none bg-transparent shadow-none hover:bg-zinc-100 rounded-full">
-                                  <ChevronDown className="h-4 w-4 text-zinc-400" />
-                                </SelectTrigger>
-                                <SelectContent align="end" className="rounded-xl border-2 shadow-xl">
-                                  {mentors.map(m => (
-                                    <SelectItem key={m.uid} value={m.uid} className="rounded-lg py-2.5 font-medium">
-                                      {m.full_name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            ) : null}
-                          </div>
-                        ) : (
+                          ) : (
                           <div className="space-y-3">
                             <div className="text-sm text-zinc-400 italic mb-2">No mentor assigned yet</div>
                             {currentUser?.role === 'ADMIN' && (

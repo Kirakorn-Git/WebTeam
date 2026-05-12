@@ -69,6 +69,7 @@ async function fetchSMEProjects(userId: string) {
     .from("sme_projects")
     .select("*")
     .eq("sme_uid", userId)
+    .not("service_id", "is", null) // Only show hired projects
     .order("created_at", { ascending: false });
 
   if (projectsError) throw projectsError;

@@ -221,6 +221,7 @@ const navLinks = [
   { to: "/quiz", label: "Quiz", roles: ["TN"] },
   { to: "/onboarding", label: "Select Track", roles: ["TN"] },
   { to: "/intern/dashboard", label: "Task Dashboard", roles: ["TN"] },
+  { to: "/project-tracking", label: "Project Tracking", roles: ["SME"] },
   { to: "/sme-register", label: "SME Register", roles: ["SME"] },
   { to: "/mentor/team", label: "My Team", roles: ["MENTOR"] },
   { to: "/chat", label: "Messages", roles: ["TN", "SME", "MENTOR"] },

@@ -1,13 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { 
   Loader2, Briefcase, Clock, CheckCircle2, 
-  Building2, ArrowRight, Star, Rocket, Gem, Zap
+  Building2, ArrowRight, Star, Rocket, Gem, Zap, MessageCircle, ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { getOrCreateConversation } from "@/lib/chat";
+import { toast } from "sonner";
+import { useState } from "react";
 
 export const Route = createFileRoute("/project-tracking")({
   head: () => ({ meta: [{ title: "My Projects — Botnoi Academy" }] }),
@@ -22,6 +25,7 @@ async function fetchSMEProjects() {
     .from("sme_projects")
     .select("*")
     .eq("sme_uid", session.user.id)
+    .not("service_id", "is", null) // Filter only hired projects (New System)
     .order("created_at", { ascending: false });
 
   if (projectsError) throw projectsError;
@@ -38,7 +42,7 @@ async function fetchSMEProjects() {
 
   const { data: hiredServices } = await supabase
     .from("services")
-    .select("service_id, title")
+    .select("service_id, title, slug")
     .in("service_id", serviceIds);
 
   const profileMap = new Map(mentorProfiles?.map(p => [p.uid, p]));
@@ -53,12 +57,32 @@ async function fetchSMEProjects() {
 
 function ProjectTrackingList() {
   const navigate = useNavigate();
+  const [isStartingChat, setIsStartingChat] = useState<string | null>(null);
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ["sme-projects-all"],
     queryFn: fetchSMEProjects,
     enabled: typeof window !== "undefined"
   });
+
+  const handleStartChat = async (mentorUid: string, serviceId: string, projectId: string) => {
+    setIsStartingChat(projectId);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
+        navigate({ to: "/login" });
+        return;
+      }
+      
+      const convId = await getOrCreateConversation(session.user.id, mentorUid, serviceId);
+      navigate({ to: `/chat/${convId}` });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to start chat");
+    } finally {
+      setIsStartingChat(null);
+    }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -99,13 +123,15 @@ function ProjectTrackingList() {
         ) : projects && projects.length > 0 ? (
           <div className="grid gap-6">
             {projects.map((project: any) => (
-              <Link 
+              <div 
                 key={project.project_id} 
-                to={`/project-tracking/${project.project_id}`}
                 className="block group bg-white rounded-[2rem] border-2 border-zinc-100 hover:border-primary/20 hover:shadow-xl transition-all p-8"
               >
                 <div className="flex flex-col md:flex-row justify-between items-start gap-6">
-                  <div className="flex-1 space-y-4">
+                  <Link 
+                    to={`/project-tracking/${project.project_id}`}
+                    className="flex-1 space-y-4 cursor-pointer"
+                  >
                     <div className="flex items-center gap-3">
                       <Badge className={cn("rounded-lg font-bold text-xs uppercase tracking-wider px-3 py-1 border", getStatusColor(project.status))}>
                         {project.status === 'waiting' ? 'Waiting Confirmation' : project.status}
@@ -113,13 +139,9 @@ function ProjectTrackingList() {
                       <span className="text-sm text-zinc-400 font-medium">Submitted {new Date(project.created_at).toLocaleDateString()}</span>
                     </div>
                     
-                    <h3 className="text-xl font-bold text-zinc-900 line-clamp-2 leading-relaxed">
-                      {project.service ? (
-                        <span className="flex items-center gap-2">
-                          <Badge className="bg-primary/10 text-primary border-primary/20 shrink-0">HIRED</Badge>
-                          {project.service.title}
-                        </span>
-                      ) : project.description}
+                    <h3 className="text-xl font-bold text-zinc-900 line-clamp-2 leading-relaxed flex items-center gap-2 group-hover:text-primary transition-colors">
+                      {project.service ? project.service.title : project.description}
+                      <ArrowRight className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0" />
                     </h3>
 
                     {project.service && (
@@ -135,10 +157,17 @@ function ProjectTrackingList() {
                         </span>
                       ))}
                     </div>
-                  </div>
+                  </Link>
 
-                  <div className="flex flex-col items-start md:items-end gap-4 shrink-0 border-l md:pl-8 border-zinc-100">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col items-start md:items-end gap-4 shrink-0 border-l md:pl-8 border-zinc-100 w-full md:w-auto">
+                    <div className="flex items-center gap-3 w-full justify-between md:justify-end">
+                      {project.service && (
+                        <Button variant="ghost" size="sm" className="text-primary font-bold h-8 rounded-lg" asChild>
+                          <Link to={`/services/${project.mentor_uid}/${project.service.slug}`}>
+                            View Team Service <ExternalLink className="ml-1 h-3 w-3" />
+                          </Link>
+                        </Button>
+                      )}
                       <Badge variant="outline" className="rounded-lg py-1 px-3 bg-white border-2 flex items-center gap-1.5">
                         {getPackageIcon(project.package_plan)}
                         <span className="font-bold">{project.package_plan}</span>
@@ -159,12 +188,22 @@ function ProjectTrackingList() {
                       )}
                     </div>
 
-                    <div className="mt-2 text-primary font-black text-sm flex items-center gap-2 group-hover:translate-x-1 transition-transform">
-                      View Tracking Details <ArrowRight className="h-4 w-4" />
+                    <div className="flex flex-col gap-2 w-full mt-2">
+                      {project.mentor_uid && project.service_id && (
+                        <Button 
+                          className="rounded-xl font-bold shadow-md h-12" 
+                          style={{ background: "var(--gradient-hero)" }}
+                          onClick={() => handleStartChat(project.mentor_uid, project.service_id, project.project_id)}
+                          disabled={isStartingChat === project.project_id}
+                        >
+                          {isStartingChat === project.project_id ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4 mr-2" />}
+                          Chat with Team
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         ) : (

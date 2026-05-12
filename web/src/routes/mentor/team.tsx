@@ -61,7 +61,7 @@ function MentorTeamPage() {
 
       setTeam(teamData);
 
-      // Fetch hired projects for this mentor
+      // Fetch hired projects for this mentor (New System only)
       const { data: projects, error: projectsError } = await supabase
         .from("sme_projects")
         .select(`
@@ -70,6 +70,7 @@ function MentorTeamPage() {
           service:service_id(title)
         `)
         .eq("mentor_uid", user.id)
+        .not("service_id", "is", null)
         .order("created_at", { ascending: false });
       
       if (!projectsError) {

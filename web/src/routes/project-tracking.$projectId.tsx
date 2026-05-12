@@ -195,8 +195,79 @@ function ProjectTrackingDetail() {
             </div>
 
             <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-zinc-200 shadow-sm">
+              <h2 className="text-xl font-black text-zinc-900 mb-8 flex items-center gap-2">
+                <Clock className="h-6 w-6 text-primary" /> Project Status
+              </h2>
+              <div className="relative">
+                <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-zinc-100"></div>
+                <div className="space-y-10 relative">
+                  <div className="flex items-start gap-6">
+                    <div className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center shrink-0 z-10",
+                      project.status !== 'pending' ? "bg-emerald-500 text-white" : "bg-white border-2 border-primary ring-4 ring-primary/10"
+                    )}>
+                      {project.status !== 'pending' ? <CheckCircle2 className="h-5 w-5" /> : <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />}
+                    </div>
+                    <div>
+                      <h4 className="font-black text-zinc-900">Project Submitted</h4>
+                      <p className="text-sm text-zinc-500 mt-1">SME has submitted the project requirements for review.</p>
+                      <p className="text-[10px] font-bold text-zinc-400 mt-2 uppercase tracking-widest">{new Date(project.created_at).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-6">
+                    <div className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center shrink-0 z-10",
+                      project.status === 'accepted' || project.status === 'completed' ? "bg-emerald-500 text-white" : 
+                      project.status === 'waiting' ? "bg-white border-2 border-primary ring-4 ring-primary/10" : "bg-zinc-100 text-zinc-400"
+                    )}>
+                      {project.status === 'accepted' || project.status === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : <div className="h-2 w-2 rounded-full bg-primary" />}
+                    </div>
+                    <div>
+                      <h4 className={cn("font-black", project.status === 'pending' ? "text-zinc-400" : "text-zinc-900")}>Mentor Assigned & Reviewing</h4>
+                      <p className="text-sm text-zinc-500 mt-1">A lead mentor is reviewing the project scope and team availability.</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-6">
+                    <div className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center shrink-0 z-10",
+                      project.status === 'completed' ? "bg-emerald-500 text-white" : 
+                      project.status === 'accepted' ? "bg-white border-2 border-primary ring-4 ring-primary/10" : "bg-zinc-100 text-zinc-400"
+                    )}>
+                      {project.status === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : <div className="h-2 w-2 rounded-full bg-primary" />}
+                    </div>
+                    <div>
+                      <h4 className={cn("font-black", project.status !== 'accepted' && project.status !== 'completed' ? "text-zinc-400" : "text-zinc-900")}>Development In Progress</h4>
+                      <p className="text-sm text-zinc-500 mt-1">The team is actively working on your project deliverables.</p>
+                      {project.accepted_at && (
+                        <p className="text-[10px] font-bold text-zinc-400 mt-2 uppercase tracking-widest">Started: {new Date(project.accepted_at).toLocaleDateString()}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-6">
+                    <div className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center shrink-0 z-10",
+                      project.status === 'completed' ? "bg-emerald-500 text-white shadow-lg shadow-emerald-200" : "bg-zinc-100 text-zinc-400"
+                    )}>
+                      {project.status === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : <div className="h-2 w-2 rounded-full bg-zinc-300" />}
+                    </div>
+                    <div>
+                      <h4 className={cn("font-black", project.status !== 'completed' ? "text-zinc-400" : "text-zinc-900")}>Project Completed</h4>
+                      <p className="text-sm text-zinc-500 mt-1">Final deliverables have been handed over and project is closed.</p>
+                      {project.completed_at && (
+                        <p className="text-[10px] font-bold text-zinc-400 mt-2 uppercase tracking-widest">Finished: {new Date(project.completed_at).toLocaleDateString()}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-zinc-200 shadow-sm">
               <h2 className="text-xl font-black text-zinc-900 mb-6 flex items-center gap-2">
-                <Briefcase className="h-6 w-6 text-primary" /> Project Description
+                <Briefcase className="h-6 w-6 text-primary" /> Project Description & Requirements
               </h2>
               <div className="prose prose-zinc max-w-none">
                 <p className="text-zinc-700 text-lg leading-relaxed whitespace-pre-wrap">
@@ -252,9 +323,9 @@ function ProjectTrackingDetail() {
                     </div>
                   </div>
                   
-                  <Button className="w-full rounded-xl font-bold py-6 shadow-md" variant="outline" onClick={handleStartChat} disabled={isStartingChat}>
+                  <Button className="w-full rounded-xl font-bold py-6 shadow-md" style={{ background: "var(--gradient-hero)" }} onClick={handleStartChat} disabled={isStartingChat}>
                     {isStartingChat ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <MessageCircle className="h-5 w-5 mr-2" />}
-                    Chat with Mentor
+                    Chat with Team (Mentor)
                   </Button>
                 </div>
               ) : (
