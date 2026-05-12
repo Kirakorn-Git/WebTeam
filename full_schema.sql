@@ -73,10 +73,9 @@ create table public.services (
   service_id uuid primary key default gen_random_uuid(),
   uid text references public.users(uid) on delete cascade not null,
   title text not null,
+  description text,
   description_md text,
-  price numeric not null,
-  currency text default 'THB',
-  images text[],
+  images text[] default '{}',
   slug text unique not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );

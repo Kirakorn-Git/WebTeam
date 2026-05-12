@@ -129,11 +129,6 @@ function AdminServices() {
                       <ImageIcon className="h-10 w-10 opacity-50" />
                     </div>
                   )}
-                  <div className="absolute top-3 right-3">
-                    <Badge className="bg-zinc-900/80 text-white backdrop-blur-sm border-none">
-                      ฿{service.price.toLocaleString()}
-                    </Badge>
-                  </div>
                 </div>
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="mb-4">
@@ -191,7 +186,6 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
     uid: "",
     title: "",
     description_md: "",
-    price: "",
     images: [] as string[],
   });
 
@@ -205,7 +199,6 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
         uid: editingService.uid,
         title: editingService.title,
         description_md: editingService.description_md || "",
-        price: editingService.price.toString(),
         images: editingService.images || [],
       });
     } else {
@@ -213,7 +206,6 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
         uid: "",
         title: "",
         description_md: "",
-        price: "",
         images: [],
       });
     }
@@ -249,7 +241,7 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.uid || !formData.title || !formData.price) {
+    if (!formData.uid || !formData.title) {
       toast.error("Please fill all required fields");
       return;
     }
@@ -262,7 +254,6 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
         uid: formData.uid,
         title: formData.title,
         description_md: formData.description_md,
-        price: parseFloat(formData.price),
         images: formData.images,
         slug: editingService ? editingService.slug : slug,
       };
@@ -330,30 +321,24 @@ function ServiceModal({ isOpen, onClose, users, editingService, onSuccess }: any
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Price (THB)</Label>
-              <Input type="number" required value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} placeholder="0.00" />
-            </div>
-            <div className="space-y-2">
-              <Label>Images (Max 5)</Label>
-              <div className="flex flex-wrap gap-2">
-                {formData.images.map((img, i) => (
-                  <div key={i} className="relative h-16 w-16 rounded-lg overflow-hidden border border-zinc-200">
-                    <img src={img} className="h-full w-full object-cover" />
-                    <button type="button" onClick={() => setFormData({ ...formData, images: formData.images.filter((_, idx) => idx !== i) })} className="absolute top-0 right-0 bg-red-500 text-white p-0.5 rounded-bl-lg">
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-                {formData.images.length < 5 && (
-                  <button type="button" onClick={() => inputRef.current?.click()} className="h-16 w-16 rounded-lg border-2 border-dashed border-zinc-200 flex items-center justify-center text-zinc-400 hover:border-primary hover:text-primary transition-all">
-                    {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          <div className="space-y-2">
+            <Label>Images (Max 5)</Label>
+            <div className="flex flex-wrap gap-2">
+              {formData.images.map((img, i) => (
+                <div key={i} className="relative h-16 w-16 rounded-lg overflow-hidden border border-zinc-200">
+                  <img src={img} className="h-full w-full object-cover" />
+                  <button type="button" onClick={() => setFormData({ ...formData, images: formData.images.filter((_, idx) => idx !== i) })} className="absolute top-0 right-0 bg-red-500 text-white p-0.5 rounded-bl-lg">
+                    <Trash2 className="h-3 w-3" />
                   </button>
-                )}
-              </div>
-              <input type="file" ref={inputRef} className="hidden" accept="image/*" multiple onChange={handleFileUpload} />
+                </div>
+              ))}
+              {formData.images.length < 5 && (
+                <button type="button" onClick={() => inputRef.current?.click()} className="h-16 w-16 rounded-lg border-2 border-dashed border-zinc-200 flex items-center justify-center text-zinc-400 hover:border-primary hover:text-primary transition-all">
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                </button>
+              )}
             </div>
+            <input type="file" ref={inputRef} className="hidden" accept="image/*" multiple onChange={handleFileUpload} />
           </div>
 
           <DialogFooter className="pt-6 border-t border-zinc-100">

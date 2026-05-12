@@ -280,21 +280,20 @@ function ServiceDetail() {
             )}
           </div>
 
-          {/* Right Column: Pricing & Provider */}
+          {/* Right Column: Provider & Action */}
           <div className="space-y-6">
-            {/* Pricing Card */}
             <div className="bg-white rounded-3xl p-8 border border-zinc-200 shadow-xl shadow-zinc-200/50 sticky top-24">
-              <div className="text-zinc-500 font-bold uppercase tracking-widest text-sm mb-2">Starting Price</div>
-              <div className="text-4xl font-black text-zinc-900">
-                ฿{service.price.toLocaleString()}
-              </div>
+              <div className="text-zinc-500 font-bold uppercase tracking-widest text-sm mb-4">Service Options</div>
               
-              <div className="mt-8 space-y-4">
+              <div className="space-y-4 mb-8">
                 <div className="flex items-center gap-3 text-sm text-zinc-600 font-medium">
-                  <Clock className="h-5 w-5 text-primary" /> Delivery time varies
+                  <Clock className="h-5 w-5 text-primary" /> Project-based timeline
                 </div>
                 <div className="flex items-center gap-3 text-sm text-zinc-600 font-medium">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500" /> High-quality guarantee
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Managed by Expert Mentor
+                </div>
+                <div className="flex items-center gap-3 text-sm text-zinc-600 font-medium">
+                  <Zap className="h-5 w-5 text-yellow-500" /> Subscription-based access
                 </div>
               </div>
 
@@ -425,11 +424,6 @@ function ServiceDetail() {
                         <Briefcase className="h-8 w-8 opacity-20" />
                       </div>
                     )}
-                    <div className="absolute top-4 right-4">
-                      <div className="bg-background/90 text-foreground font-black px-3 py-1 rounded-full text-xs shadow-sm backdrop-blur">
-                        ฿{s.price.toLocaleString()}
-                      </div>
-                    </div>
                   </div>
                   <div className="p-5 flex flex-col flex-1">
                     <h4 className="line-clamp-2 text-base font-black text-foreground group-hover:text-primary transition-colors flex-1">

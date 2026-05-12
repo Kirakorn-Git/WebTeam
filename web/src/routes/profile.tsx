@@ -305,9 +305,6 @@ function Profile() {
                         <div className="p-5">
                           <div className="flex items-start justify-between gap-2">
                             <h4 className="line-clamp-1 font-bold text-zinc-900">{service.title}</h4>
-                            <Badge variant="secondary" className="shrink-0 bg-emerald-50 text-emerald-700 font-black">
-                              ฿{service.price.toLocaleString()}
-                            </Badge>
                           </div>
                           <div className="mt-2 line-clamp-2 text-xs text-zinc-500 leading-relaxed">
                             {service.description_md ? service.description_md.replace(/[#_*\[\]()`]/g, '').slice(0, 150) + "..." : "No description"}
@@ -639,7 +636,6 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
   const [formData, setFormData] = useState({
     title: "",
     description_md: "",
-    price: "",
     images: [] as string[],
   });
 
@@ -647,32 +643,18 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    
-    if (formData.images.length + files.length > 5) {
-      toast.error("Maximum 5 images allowed");
-      return;
-    }
-
+    if (!e.target.files || e.target.files.length === 0) return;
+    setUploading(true);
     try {
-      setUploading(true);
-      const newUrls = [...formData.images];
-      
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (file.size > 5 * 1024 * 1024) {
-          toast.error(`File ${file.name} exceeds 5MB limit`);
-          continue;
-        }
-        const url = await uploadImage(file, "services");
-        newUrls.push(url);
-      }
-      
-      setFormData({ ...formData, images: newUrls });
-      toast.success("Images uploaded successfully!");
+      const files = Array.from(e.target.files);
+      const urls = await Promise.all(files.map(file => uploadImage(file, 'services')));
+      setFormData(prev => ({
+        ...prev,
+        images: [...prev.images, ...urls].slice(0, 5)
+      }));
+      toast.success("Images uploaded");
     } catch (err: any) {
-      toast.error("Upload failed: " + err.message);
+      toast.error("Failed to upload images");
     } finally {
       setUploading(false);
     }
@@ -683,14 +665,12 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
       setFormData({
         title: editingService.title,
         description_md: editingService.description_md || "",
-        price: editingService.price.toString(),
         images: editingService.images || [],
       });
     } else {
       setFormData({
         title: "",
         description_md: "",
-        price: "",
         images: [],
       });
     }
@@ -708,7 +688,6 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
       uid: userId,
       title: formData.title,
       description_md: formData.description_md,
-      price: parseFloat(formData.price),
       images: formData.images,
       slug,
     };
@@ -731,8 +710,7 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
     }
   };
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+  return (    <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editingService ? "Edit Service" : "Add New Service"}</DialogTitle>
@@ -746,10 +724,6 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
             <Input id="title" placeholder="e.g. รับทำแชทบอท" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="price">Starting Price (THB)</Label>
-            <Input id="price" type="number" placeholder="5000" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} required />
-          </div>
-          <div className="space-y-2">
             <Label>Description</Label>
             <MarkdownEditor value={formData.description_md} onChange={(val) => setFormData({ ...formData, description_md: val })} />
           </div>
@@ -757,33 +731,35 @@ function ServiceModal({ isOpen, onClose, userId, editingService, fullName, onSuc
             <Label>Images (Max 5, max 5MB each)</Label>
             <div className="grid grid-cols-5 gap-2">
               {formData.images.map((url, idx) => (
-                <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-zinc-200">
-                  <img src={url} alt="Uploaded" className="h-full w-full object-cover" />
-                  <Button type="button" variant="destructive" size="icon" className="absolute right-1 top-1 h-5 w-5 rounded-full" onClick={() => {
-                    const newImages = [...formData.images];
-                    newImages.splice(idx, 1);
-                    setFormData({ ...formData, images: newImages });
-                  }}>
-                    <X className="h-3 w-3" />
-                  </Button>
+                <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-zinc-200 group">
+                  <img src={url} className="w-full h-full object-cover" />
+                  <button 
+                    type="button"
+                    onClick={() => setFormData(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }))}
+                    className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 </div>
               ))}
               {formData.images.length < 5 && (
-                <div 
-                  className="aspect-square cursor-pointer overflow-hidden rounded-xl border-2 border-dashed border-zinc-300 transition-colors hover:border-primary/50 bg-zinc-50 flex flex-col items-center justify-center text-zinc-400"
+                <button 
+                  type="button"
                   onClick={() => inputRef.current?.click()}
+                  disabled={uploading}
+                  className="aspect-square rounded-xl border-2 border-dashed border-zinc-200 flex flex-col items-center justify-center text-zinc-400 hover:border-primary hover:text-primary transition-all bg-zinc-50"
                 >
-                  {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-6 w-6" />}
-                </div>
+                  {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
+                </button>
               )}
             </div>
-            <input type="file" ref={inputRef} className="hidden" accept="image/png, image/jpeg, image/webp" multiple onChange={handleFileUpload} />
+            <input type="file" ref={inputRef} className="hidden" accept="image/*" multiple onChange={handleFileUpload} />
           </div>
           <DialogFooter className="pt-4 border-t border-zinc-100">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={isSubmitting || uploading} style={{ background: "var(--gradient-hero)" }}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Service
+            <Button type="button" variant="ghost" onClick={onClose} className="rounded-xl font-bold">Cancel</Button>
+            <Button type="submit" disabled={isSubmitting || uploading} className="rounded-xl font-bold shadow-lg px-8" style={{ background: "var(--gradient-hero)" }}>
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {editingService ? "Update Service" : "Add Service"}
             </Button>
           </DialogFooter>
         </form>

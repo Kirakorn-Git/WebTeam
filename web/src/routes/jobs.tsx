@@ -107,8 +107,6 @@ async function fetchMentors() {
 const TRACKS = ["All", "AI Engineering", "Data Analytics", "Product Design", "Full-stack Dev"];
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest" },
-  { value: "price_asc", label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
 ];
 
 const REQUIREMENT_OPTIONS = [
@@ -210,8 +208,6 @@ function Jobs() {
     });
 
     result.sort((a, b) => {
-      if (sortBy === "price_asc") return a.price - b.price;
-      if (sortBy === "price_desc") return b.price - a.price;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
@@ -305,11 +301,6 @@ function Jobs() {
                           <ImageIcon className="h-12 w-12 opacity-20" />
                         </div>
                       )}
-                      <div className="absolute top-4 right-4">
-                        <Badge className="bg-background/90 text-foreground font-black px-3 py-1 backdrop-blur shadow-sm">
-                          ฿{service.price.toLocaleString()}
-                        </Badge>
-                      </div>
                     </div>
                     <div className="p-6 flex flex-col flex-1">
                       <div className="mb-2 flex items-center gap-2">
@@ -483,11 +474,6 @@ function Jobs() {
                           <ImageIcon className="h-10 w-10 opacity-50" />
                         </div>
                       )}
-                      <div className="absolute top-3 right-3">
-                        <Badge className="bg-white/90 text-zinc-900 font-black backdrop-blur shadow-sm text-[10px]">
-                          ฿{service.price.toLocaleString()}
-                        </Badge>
-                      </div>
                       {selectedServiceId === service.service_id && (
                         <div className="absolute inset-0 bg-primary/10 flex items-center justify-center">
                           <div className="bg-primary text-white p-2 rounded-full shadow-lg">
