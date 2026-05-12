@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeStudentRouteImport } from './routes/welcome-student'
+import { Route as StatsRouteImport } from './routes/stats'
 import { Route as SmeRegisterRouteImport } from './routes/sme-register'
 import { Route as SmePlansRouteImport } from './routes/sme-plans'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -24,6 +25,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as JobsRouteImport } from './routes/jobs'
+import { Route as InternReviewsRouteImport } from './routes/intern-reviews'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as CommunityRouteImport } from './routes/community'
@@ -42,6 +44,11 @@ import { Route as MentorTeamInternUidRouteImport } from './routes/mentor/team.$i
 const WelcomeStudentRoute = WelcomeStudentRouteImport.update({
   id: '/welcome-student',
   path: '/welcome-student',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SmeRegisterRoute = SmeRegisterRouteImport.update({
@@ -112,6 +119,11 @@ const LoginRoute = LoginRouteImport.update({
 const JobsRoute = JobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InternReviewsRoute = InternReviewsRouteImport.update({
+  id: '/intern-reviews',
+  path: '/intern-reviews',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -193,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/community': typeof CommunityRoute
   '/courses': typeof CoursesRoute
   '/dashboard': typeof DashboardRoute
+  '/intern-reviews': typeof InternReviewsRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
@@ -207,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
+  '/stats': typeof StatsRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
@@ -223,6 +237,7 @@ export interface FileRoutesByTo {
   '/community': typeof CommunityRoute
   '/courses': typeof CoursesRoute
   '/dashboard': typeof DashboardRoute
+  '/intern-reviews': typeof InternReviewsRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
@@ -237,6 +252,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
+  '/stats': typeof StatsRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
@@ -255,6 +271,7 @@ export interface FileRoutesById {
   '/community': typeof CommunityRoute
   '/courses': typeof CoursesRoute
   '/dashboard': typeof DashboardRoute
+  '/intern-reviews': typeof InternReviewsRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
@@ -269,6 +286,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/sme-plans': typeof SmePlansRoute
   '/sme-register': typeof SmeRegisterRoute
+  '/stats': typeof StatsRoute
   '/welcome-student': typeof WelcomeStudentRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
@@ -288,6 +306,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/courses'
     | '/dashboard'
+    | '/intern-reviews'
     | '/jobs'
     | '/login'
     | '/onboarding'
@@ -302,6 +321,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/sme-plans'
     | '/sme-register'
+    | '/stats'
     | '/welcome-student'
     | '/chat/$conversationId'
     | '/intern/dashboard'
@@ -318,6 +338,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/courses'
     | '/dashboard'
+    | '/intern-reviews'
     | '/jobs'
     | '/login'
     | '/onboarding'
@@ -332,6 +353,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/sme-plans'
     | '/sme-register'
+    | '/stats'
     | '/welcome-student'
     | '/chat/$conversationId'
     | '/intern/dashboard'
@@ -349,6 +371,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/courses'
     | '/dashboard'
+    | '/intern-reviews'
     | '/jobs'
     | '/login'
     | '/onboarding'
@@ -363,6 +386,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/sme-plans'
     | '/sme-register'
+    | '/stats'
     | '/welcome-student'
     | '/chat/$conversationId'
     | '/intern/dashboard'
@@ -381,6 +405,7 @@ export interface RootRouteChildren {
   CommunityRoute: typeof CommunityRoute
   CoursesRoute: typeof CoursesRoute
   DashboardRoute: typeof DashboardRoute
+  InternReviewsRoute: typeof InternReviewsRoute
   JobsRoute: typeof JobsRoute
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -395,6 +420,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SmePlansRoute: typeof SmePlansRoute
   SmeRegisterRoute: typeof SmeRegisterRoute
+  StatsRoute: typeof StatsRoute
   WelcomeStudentRoute: typeof WelcomeStudentRoute
   InternDashboardRoute: typeof InternDashboardRoute
   MentorTeamRoute: typeof MentorTeamRouteWithChildren
@@ -409,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome-student'
       fullPath: '/welcome-student'
       preLoaderRoute: typeof WelcomeStudentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sme-register': {
@@ -507,6 +540,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs'
       fullPath: '/jobs'
       preLoaderRoute: typeof JobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/intern-reviews': {
+      id: '/intern-reviews'
+      path: '/intern-reviews'
+      fullPath: '/intern-reviews'
+      preLoaderRoute: typeof InternReviewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -653,6 +693,7 @@ const rootRouteChildren: RootRouteChildren = {
   CommunityRoute: CommunityRoute,
   CoursesRoute: CoursesRoute,
   DashboardRoute: DashboardRoute,
+  InternReviewsRoute: InternReviewsRoute,
   JobsRoute: JobsRoute,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
@@ -667,6 +708,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SmePlansRoute: SmePlansRoute,
   SmeRegisterRoute: SmeRegisterRoute,
+  StatsRoute: StatsRoute,
   WelcomeStudentRoute: WelcomeStudentRoute,
   InternDashboardRoute: InternDashboardRoute,
   MentorTeamRoute: MentorTeamRouteWithChildren,

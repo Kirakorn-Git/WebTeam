@@ -15,6 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogIn, LogOut, User as UserIcon, Building2, GraduationCap, PartyPopper, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast, Toaster } from "sonner";
+import logo from "@/asset/botnoiacademy_logo.svg";
 
 import appCss from "../styles.css?url";
 
@@ -208,9 +209,7 @@ function SiteHeader({ user, role }: { user: User | null; role: string | null }) 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
         <div className="flex items-center gap-6 shrink-0">
           <Link to="/admin/dashboard" className="flex items-center gap-2 font-bold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg text-primary-foreground" style={{ background: "var(--gradient-hero)" }}>
-              B
-            </span>
+            <img src={logo} alt="Botnoi Academy" className="h-8 w-auto" />
             <span className="text-foreground text-lg hidden sm:inline">Botnoi Academy Admin</span>
           </Link>
           {user && (

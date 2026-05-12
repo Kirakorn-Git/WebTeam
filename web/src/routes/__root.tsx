@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogIn, LogOut, User as UserIcon, Building2, GraduationCap, PartyPopper, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import logo from "@/asset/botnoiacademy_logo.svg";
 
 import appCss from "../styles.css?url";
 
@@ -216,6 +217,8 @@ function RootComponent() {
 
 const navLinks = [
   { to: "/", label: "Home", roles: ["all"] },
+  { to: "/intern-reviews", label: "Reviews", roles: ["all"] },
+  { to: "/stats", label: "Stats", roles: ["all"] },
   { to: "/jobs", label: "Marketplace", roles: ["all"] },
   { to: "/apply", label: "Apply TN", roles: ["TN"] },
   { to: "/quiz", label: "Quiz", roles: ["TN"] },
@@ -292,9 +295,7 @@ function SiteHeader({ user }: { user: User | null }) {
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-lg">
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-6 py-3">
         <Link to="/" className="flex items-center gap-2 font-bold shrink-0">
-          <span className="grid h-8 w-8 place-items-center rounded-lg text-primary-foreground" style={{ background: "var(--gradient-hero)" }}>
-            B
-          </span>
+          <img src={logo} alt="Botnoi Academy" className="h-8 w-auto" />
           <span className="text-foreground text-lg hidden sm:inline">Botnoi Academy</span>
         </Link>
         <nav className="ml-4 flex flex-1 flex-wrap gap-1 overflow-x-auto text-sm items-center">
