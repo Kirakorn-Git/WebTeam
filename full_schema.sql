@@ -57,12 +57,13 @@ create table public.sme_profiles (
 
 create table public.sme_projects (
   project_id uuid primary key default gen_random_uuid(),
-  sme_uid text not null references public.sme_profiles(uid) on delete cascade,
-  mentor_uid text references public.sme_profiles(uid) on delete set null,
+  sme_uid text not null references public.users(uid) on delete cascade,
+  mentor_uid text references public.users(uid) on delete set null,
+  service_id uuid references public.services(service_id) on delete set null,
   description text not null,
   requirements text[] default '{}',
   package_plan text not null,
-  status text default 'pending' check (status in ('pending', 'accepted', 'completed', 'cancelled')),
+  status text default 'pending' check (status in ('pending', 'waiting', 'accepted', 'completed', 'cancelled')),
   accepted_at timestamp with time zone,
   completed_at timestamp with time zone,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null

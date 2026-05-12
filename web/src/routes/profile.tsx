@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useSearch, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useState, useRef } from "react";
-import { User, Award, Target, TrendingUp, Github, Linkedin, Globe, Mail, Phone, GraduationCap, Briefcase, Sparkles, Pencil, Link2, Loader2, Clock, CheckCircle2, XCircle, Plus, Trash2, ExternalLink, Image as ImageIcon, Camera, Upload, X, MapPin, Building2, Zap, Star, Rocket, Gem } from "lucide-react";
+import { User, Award, Target, TrendingUp, Github, Linkedin, Globe, Mail, Phone, GraduationCap, Briefcase, Sparkles, Pencil, Link2, Loader2, Clock, CheckCircle2, XCircle, Plus, Trash2, ExternalLink, Image as ImageIcon, Camera, Upload, X, MapPin, Building2, Zap, Star, Rocket, Gem, MessageCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { uploadImage } from "@/lib/storage";
@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { cn } from "@/lib/utils";
+import { getOrCreateConversation } from "@/lib/chat";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profile — Botnoi Academy" }] }),
@@ -63,17 +64,38 @@ async function fetchServices(userId: string) {
 }
 
 async function fetchSMEProjects(userId: string) {
-  const { data, error } = await supabase
+  // Fetch projects first
+  const { data: projectsData, error: projectsError } = await supabase
     .from("sme_projects")
-    .select(`
-      *,
-      mentor:sme_profiles!sme_projects_mentor_uid_fkey(full_name, company_name)
-    `)
+    .select("*")
     .eq("sme_uid", userId)
     .order("created_at", { ascending: false });
 
-  if (error) throw error;
-  return data;
+  if (projectsError) throw projectsError;
+  if (!projectsData || projectsData.length === 0) return [];
+
+  // Collect unique mentor UIDs
+  const mentorUids = Array.from(new Set(projectsData.map(p => p.mentor_uid).filter(Boolean)));
+
+  if (mentorUids.length === 0) {
+    return projectsData.map(p => ({ ...p, mentor: null }));
+  }
+
+  // Fetch mentor profiles
+  const { data: mentorProfiles, error: profilesError } = await supabase
+    .from("sme_profiles")
+    .select("uid, full_name, company_name")
+    .in("uid", mentorUids);
+
+  if (profilesError) throw profilesError;
+
+  const profileMap = new Map(mentorProfiles?.map(p => [p.uid, p]));
+
+  // Enrich projects with mentor data
+  return projectsData.map(p => ({
+    ...p,
+    mentor: p.mentor_uid ? profileMap.get(p.mentor_uid) : null
+  }));
 }
 
 function Profile() {
@@ -354,6 +376,9 @@ function Profile() {
 // SME Profile View
 // ==========================================
 function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: any) {
+  const navigate = useNavigate();
+  const [isStartingChat, setIsStartingChat] = useState(false);
+
   const getPackageIcon = (plan: string) => {
     switch (plan) {
       case 'Basic': return <Star className="h-4 w-4 text-yellow-500" />;
@@ -374,9 +399,32 @@ function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: an
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'waiting': return 'bg-yellow-100 text-yellow-700 border-yellow-200';
       case 'accepted': return 'bg-blue-100 text-blue-700 border-blue-200';
       case 'completed': return 'bg-green-100 text-green-700 border-green-200';
+      case 'cancelled': return 'bg-red-100 text-red-700 border-red-200';
       default: return 'bg-zinc-100 text-zinc-700 border-zinc-200';
+    }
+  };
+
+  const handleStartChat = async (mentorUid: string, projectId: string) => {
+    if (!isOwner) return;
+    setIsStartingChat(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
+        navigate({ to: "/login" });
+        return;
+      }
+      
+      // We use the projectId as the service_id for project-related chats
+      const convId = await getOrCreateConversation(session.user.id, mentorUid, projectId);
+      navigate({ to: `/chat/${convId}` });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to start chat");
+    } finally {
+      setIsStartingChat(false);
     }
   };
 
@@ -388,7 +436,7 @@ function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: an
           <div className="px-8 pb-8">
             <div className="-mt-16 flex justify-between items-end mb-6">
               <div className="h-32 w-32 overflow-hidden rounded-2xl border-4 border-white shadow-lg bg-white grid place-items-center">
-                <span className="text-5xl font-black text-zinc-300">{sme.full_name[0]}</span>
+                <span className="text-5xl font-black text-zinc-300">{sme.full_name?.[0] || sme.company_name?.[0] || "S"}</span>
               </div>
               {isOwner && (
                 <div className="flex gap-2">
@@ -420,9 +468,16 @@ function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: an
                 </div>
 
                 <div className="mt-12">
-                  <h3 className="text-xl font-black text-zinc-900 mb-6 flex items-center gap-2">
-                    <Briefcase className="h-6 w-6 text-primary" /> Project History
-                  </h3>
+                  <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-xl font-black text-zinc-900 flex items-center gap-2">
+                      <Briefcase className="h-6 w-6 text-primary" /> Project Tracking
+                    </h3>
+                    <Button variant="ghost" size="sm" className="font-bold text-primary hover:text-primary/80" asChild>
+                      <Link to="/project-tracking">
+                        View All <ArrowRight className="ml-1 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
                   
                   {isLoadingProjects ? (
                     <div className="flex py-10 items-center justify-center">
@@ -431,22 +486,48 @@ function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: an
                   ) : projects && projects.length > 0 ? (
                     <div className="space-y-4">
                       {projects.map((project: any) => (
-                        <div key={project.project_id} className="p-6 rounded-2xl border-2 border-zinc-100 hover:border-primary/20 transition-all group">
-                          <div className="flex justify-between items-start mb-4">
-                            <div>
-                              <div className="flex items-center gap-2 mb-1">
+                        <Link 
+                          key={project.project_id} 
+                          to={`/project-tracking/${project.project_id}`}
+                          className="block p-6 rounded-2xl border-2 border-zinc-100 hover:border-primary/20 hover:shadow-md transition-all group bg-white"
+                        >
+                          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
                                 <Badge className={cn("rounded-lg font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 border", getStatusColor(project.status))}>
-                                  {project.status}
+                                  {project.status === 'waiting' ? 'Waiting Confirmation' : project.status}
                                 </Badge>
                                 <span className="text-xs text-zinc-400 font-medium">Submitted {new Date(project.created_at).toLocaleDateString()}</span>
                               </div>
-                              <p className="text-zinc-700 line-clamp-2 text-sm leading-relaxed">{project.description}</p>
+                              <p className="text-zinc-700 line-clamp-2 text-sm leading-relaxed mb-4">{project.description}</p>
+                              
+                              {project.status === 'completed' && project.completed_at && (
+                                <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold mb-4">
+                                  <CheckCircle2 className="h-4 w-4" /> Finished on {new Date(project.completed_at).toLocaleDateString()}
+                                </div>
+                              )}
                             </div>
-                            <div className="text-right">
-                              <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Mentor</p>
-                              <p className="text-sm font-black text-zinc-900">{project.mentor?.full_name || "Assigning..."}</p>
+                            
+                            <div className="md:text-right flex flex-col items-start md:items-end gap-2 shrink-0">
+                              <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Assigned Mentor</p>
+                              {project.mentor ? (
+                                <div className="flex items-center gap-2">
+                                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-xs">
+                                    {project.mentor.full_name?.[0]}
+                                  </div>
+                                  <span className="text-sm font-black text-zinc-900">
+                                    {project.mentor.full_name}
+                                  </span>
+                                </div>
+                              ) : (
+                                <p className="text-sm font-bold text-zinc-400 italic">Assigning...</p>
+                              )}
+                              <div className="mt-2 text-primary font-bold text-xs flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                View Details <ArrowRight className="h-3 w-3" />
+                              </div>
                             </div>
                           </div>
+                          
                           <div className="flex flex-wrap gap-2 pt-4 border-t border-zinc-50">
                             {project.requirements?.map((req: string) => (
                               <span key={req} className="text-[10px] font-bold text-zinc-500 bg-zinc-50 px-2 py-1 rounded-md capitalize">
@@ -454,7 +535,7 @@ function SMEProfileView({ sme, email, isOwner, projects, isLoadingProjects }: an
                               </span>
                             ))}
                           </div>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   ) : (

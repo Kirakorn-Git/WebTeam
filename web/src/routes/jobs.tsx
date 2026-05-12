@@ -72,6 +72,7 @@ async function fetchMarketplaceServices() {
       ...service,
       tn_name: displayName,
       tn_track: displayTrack,
+      role: user?.role,
     };
   });
 }
@@ -126,10 +127,11 @@ function Jobs() {
   
   // SME Project Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [step, setStep] = useState(1); // 1: Requirements, 2: Mentor Selection
+  const [step, setStep] = useState(1); // 1: Requirements, 2: Service Selection
   const [description, setDescription] = useState("");
   const [selectedRequirements, setSelectedRequirements] = useState<string[]>([]);
-  const [selectedMentor, setSelectedMentor] = useState<string | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const [selectedMentorUid, setSelectedMentorUid] = useState<string | null>(null);
 
   const { data: currentUser } = useQuery({
     queryKey: ["current-user"],
@@ -159,41 +161,38 @@ function Jobs() {
     queryFn: fetchMarketplaceServices,
   });
 
-  const { data: mentors, isLoading: isLoadingMentors } = useQuery({
-    queryKey: ["mentors"],
-    queryFn: fetchMentors,
-    enabled: step === 2 && typeof window !== "undefined"
-  });
-
   const isSME = currentUser?.role === "SME";
 
   const createProjectMutation = useMutation({
     mutationFn: async () => {
-      if (!currentUser?.id || !selectedMentor) return;
+      if (!currentUser?.id) return;
 
       const { error } = await supabase
         .from("sme_projects")
         .insert({
           sme_uid: currentUser.id,
-          mentor_uid: selectedMentor,
+          service_id: selectedServiceId,
+          mentor_uid: selectedMentorUid,
           description,
           requirements: selectedRequirements,
           package_plan: currentUser.profile?.package_plan || "Free",
-          status: "pending" // Admin needs to review/accept
+          status: "pending" // Admin will review and assign mentor/service later
         });
 
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Project requirements submitted! Waiting for admin review.");
+      toast.success("ส่งความต้องการโปรเจกต์และเลือกทีมสำเร็จแล้ว! กรุณารอทีมงานตรวจสอบ");
       setIsModalOpen(false);
       setStep(1);
       setDescription("");
       setSelectedRequirements([]);
-      setSelectedMentor(null);
+      setSelectedServiceId(null);
+      setSelectedMentorUid(null);
+      queryClient.invalidateQueries({ queryKey: ["sme-projects"] });
     },
     onError: (err: any) => {
-      toast.error(err.message || "Failed to submit requirements");
+      toast.error(err.message || "ไม่สามารถส่งความต้องการได้");
     }
   });
 
@@ -203,7 +202,7 @@ function Jobs() {
     let result = services.filter(s => {
       const matchesSearch = s.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                             s.tn_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            s.description.toLowerCase().includes(searchQuery.toLowerCase());
+                            (s.description_md || "").toLowerCase().includes(searchQuery.toLowerCase());
                             
       const matchesTrack = selectedTrack === "All" || s.tn_track.replace("-", " ").toLowerCase() === selectedTrack.toLowerCase();
       
@@ -238,8 +237,8 @@ function Jobs() {
         </div>
 
         <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          {!isSME ? (
-            <div className="relative flex-1 max-w-md">
+          <div className="flex-1 flex flex-col md:flex-row gap-4 items-center">
+            <div className="relative flex-1 w-full max-w-md">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input 
                 className="pl-12 h-12 rounded-xl border-2 focus-visible:ring-primary shadow-sm text-base" 
@@ -248,45 +247,40 @@ function Jobs() {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-          ) : (
-            <div className="flex-1">
+            {isSME && (
               <Button 
                 onClick={() => setIsModalOpen(true)}
                 size="lg"
-                className="rounded-2xl font-black text-lg px-8 h-14 shadow-lg hover:shadow-xl transition-all hover:scale-[1.02]"
+                className="rounded-xl font-bold h-12 px-6 shadow-md hover:shadow-lg transition-all"
                 style={{ background: "var(--gradient-hero)" }}
               >
-                <Plus className="mr-2 h-6 w-6" /> Submit Project Requirements
+                <Plus className="mr-2 h-5 w-5" /> ส่งความต้องการโปรเจกต์
               </Button>
-            </div>
-          )}
+            )}
+          </div>
           
           <div className="flex flex-wrap gap-4">
-            {!isSME && (
-              <>
-                <Select value={selectedTrack} onValueChange={setSelectedTrack}>
-                  <SelectTrigger className="w-[180px] h-12 rounded-xl border-2">
-                    <SelectValue placeholder="Filter by Track" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TRACKS.map(track => (
-                      <SelectItem key={track} value={track}>{track}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <Select value={selectedTrack} onValueChange={setSelectedTrack}>
+              <SelectTrigger className="w-[180px] h-12 rounded-xl border-2">
+                <SelectValue placeholder="Filter by Track" />
+              </SelectTrigger>
+              <SelectContent>
+                {TRACKS.map(track => (
+                  <SelectItem key={track} value={track}>{track}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-                <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="w-[180px] h-12 rounded-xl border-2">
-                    <SelectValue placeholder="Sort by" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORT_OPTIONS.map(opt => (
-                      <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="w-[180px] h-12 rounded-xl border-2">
+                <SelectValue placeholder="Sort by" />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map(opt => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -327,7 +321,7 @@ function Jobs() {
                         {service.title}
                       </h4>
                       <p className="mt-2 line-clamp-2 text-sm text-muted-foreground leading-relaxed flex-1">
-                        {service.description}
+                        {service.description_md ? service.description_md.replace(/[#_*[\]()`]/g, '').slice(0, 150) : "No description"}
                       </p>
                       
                       <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
@@ -363,18 +357,19 @@ function Jobs() {
           setStep(1);
           setDescription("");
           setSelectedRequirements([]);
-          setSelectedMentor(null);
+          setSelectedServiceId(null);
+          setSelectedMentorUid(null);
         }
       }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-[2rem]">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto rounded-[2rem]">
           <DialogHeader>
             <DialogTitle className="text-2xl font-black">
-              {step === 1 ? "Submit Project Requirements" : "Select Your Mentor"}
+              {step === 1 ? "ส่งความต้องการโปรเจกต์ (Submit Project Requirements)" : "เลือกทีมที่คุณต้องการจ้าง (Select Your Team)"}
             </DialogTitle>
             <DialogDescription>
               {step === 1 
-                ? "Tell us what you need, and we'll match you with the best mentors." 
-                : "Choose a mentor to lead your project and team."}
+                ? "ระบุรายละเอียดโปรเจกต์ที่คุณต้องการ เพื่อให้ทีมงานช่วยตรวจสอบ" 
+                : "เลือกบริการจาก Mentor ที่คุณสนใจร่วมงานด้วย"}
             </DialogDescription>
           </DialogHeader>
 
@@ -394,7 +389,7 @@ function Jobs() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Selected Package</Label>
+                  <Label className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Your Plan</Label>
                   <div className="flex items-center gap-3 p-4 rounded-2xl bg-primary/5 border border-primary/10">
                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
                       {currentUser?.profile?.package_plan === 'Pro SME' ? <Gem className="h-5 w-5 text-primary" /> :
@@ -404,25 +399,25 @@ function Jobs() {
                     </div>
                     <div>
                       <p className="font-bold text-primary">{currentUser?.profile?.package_plan || "Free"} Plan</p>
-                      <p className="text-xs text-zinc-500">Fixed based on your current plan</p>
+                      <p className="text-xs text-zinc-500">Based on your current subscription</p>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="description" className="font-bold">Project Description</Label>
+                <Label htmlFor="description" className="font-bold text-lg">Project Description (รายละเอียดโปรเจกต์)</Label>
                 <Textarea 
                   id="description"
-                  placeholder="Describe your project goals, target audience, and any specific features you need..."
-                  className="min-h-[150px] rounded-2xl border-2 focus-visible:ring-primary"
+                  placeholder="ระบุเป้าหมายของโปรเจกต์, กลุ่มเป้าหมาย และฟีเจอร์สำคัญที่ต้องการ..."
+                  className="min-h-[150px] rounded-2xl border-2 focus-visible:ring-primary text-base"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
 
               <div className="space-y-3">
-                <Label className="font-bold">Additional Requirements</Label>
+                <Label className="font-bold text-lg">Specific Requirements (ความต้องการเพิ่มเติม)</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {REQUIREMENT_OPTIONS.map((opt) => (
                     <div 
@@ -456,76 +451,92 @@ function Jobs() {
                 <Button 
                   onClick={() => setStep(2)}
                   disabled={!description || selectedRequirements.length === 0}
-                  className="w-full sm:w-auto rounded-xl font-bold px-8"
+                  className="w-full sm:w-auto rounded-xl font-bold h-12 px-8 shadow-lg"
+                  style={{ background: "var(--gradient-hero)" }}
                 >
-                  Next: Select Mentor
+                  ถัดไป: เลือกทีมงาน (Next: Select Team)
                 </Button>
               </DialogFooter>
             </div>
           ) : (
             <div className="space-y-6 py-4">
-              <div className="grid gap-4 max-h-[400px] overflow-y-auto pr-2">
-                {isLoadingMentors ? (
-                  <div className="flex h-40 items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                  </div>
-                ) : mentors && mentors.length > 0 ? (
-                  mentors.map((mentor) => (
-                    <div 
-                      key={mentor.uid}
-                      className={cn(
-                        "p-5 rounded-3xl border-2 transition-all cursor-pointer flex items-center justify-between group",
-                        selectedMentor === mentor.uid 
-                          ? "border-primary bg-primary/5" 
-                          : "border-zinc-100 hover:border-zinc-200"
-                      )}
-                      onClick={() => setSelectedMentor(mentor.uid)}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary">
-                          {mentor.name[0]}
+              <div className="grid gap-6 sm:grid-cols-2 max-h-[500px] overflow-y-auto p-1">
+                {services?.filter(s => s.role === 'MENTOR').map((service) => (
+                  <div 
+                    key={service.service_id}
+                    className={cn(
+                      "group overflow-hidden flex flex-col rounded-3xl border-2 transition-all cursor-pointer relative",
+                      selectedServiceId === service.service_id 
+                        ? "border-primary ring-2 ring-primary/20 shadow-lg scale-[1.02]" 
+                        : "border-zinc-100 hover:border-zinc-200"
+                    )}
+                    onClick={() => {
+                      setSelectedServiceId(service.service_id);
+                      setSelectedMentorUid(service.uid);
+                    }}
+                  >
+                    <div className="aspect-video w-full overflow-hidden bg-zinc-100 relative">
+                      {service.images && service.images.length > 0 ? (
+                        <img src={service.images[0]} alt={service.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-zinc-300">
+                          <ImageIcon className="h-10 w-10 opacity-50" />
                         </div>
-                        <div>
-                          <p className="font-black text-zinc-900">{mentor.name}</p>
-                          <div className="flex items-center gap-2 text-xs text-zinc-500">
-                            <Briefcase className="h-3 w-3" />
-                            {mentor.business_type}
+                      )}
+                      <div className="absolute top-3 right-3">
+                        <Badge className="bg-white/90 text-zinc-900 font-black backdrop-blur shadow-sm text-[10px]">
+                          ฿{service.price.toLocaleString()}
+                        </Badge>
+                      </div>
+                      {selectedServiceId === service.service_id && (
+                        <div className="absolute inset-0 bg-primary/10 flex items-center justify-center">
+                          <div className="bg-primary text-white p-2 rounded-full shadow-lg">
+                            <CheckCircle2 className="h-6 w-6" />
                           </div>
                         </div>
+                      )}
+                    </div>
+                    <div className="p-5 flex flex-col flex-1 bg-white">
+                      <div className="mb-2">
+                        <Badge variant="secondary" className="bg-primary/5 text-primary text-[9px] font-bold uppercase tracking-wider">
+                          {service.tn_track.replace("-", " ")}
+                        </Badge>
                       </div>
-                      <div className={cn(
-                        "h-6 w-6 rounded-full border-2 flex items-center justify-center transition-all",
-                        selectedMentor === mentor.uid 
-                          ? "border-primary bg-primary" 
-                          : "border-zinc-200"
-                      )}>
-                        {selectedMentor === mentor.uid && <CheckCircle2 className="h-4 w-4 text-white" />}
+                      <h4 className="line-clamp-2 font-black text-zinc-900 group-hover:text-primary transition-colors text-sm leading-tight">
+                        {service.title}
+                      </h4>
+                      <div className="mt-auto pt-4 flex items-center gap-2">
+                        <div className="h-6 w-6 rounded-full bg-primary/10 text-[10px] font-bold text-primary flex items-center justify-center border border-primary/20">
+                          {service.tn_name[0]}
+                        </div>
+                        <span className="text-[11px] font-bold text-zinc-500 truncate">{service.tn_name}</span>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-center py-10 text-zinc-500">
-                    No mentors available at the moment.
+                  </div>
+                ))}
+                {services?.filter(s => s.role === 'MENTOR').length === 0 && (
+                  <div className="col-span-full py-20 text-center text-zinc-400">
+                    <p>ไม่พบรายการบริการจาก Mentor ในขณะนี้</p>
                   </div>
                 )}
               </div>
 
-              <DialogFooter className="flex flex-col sm:flex-row gap-3 pt-4">
+              <DialogFooter className="pt-4 gap-3 flex flex-col sm:flex-row">
                 <Button 
-                  variant="outline" 
+                  variant="outline"
                   onClick={() => setStep(1)}
-                  className="rounded-xl font-bold"
+                  className="rounded-xl font-bold h-12"
                 >
-                  Back
+                  ย้อนกลับ (Back)
                 </Button>
                 <Button 
                   onClick={() => createProjectMutation.mutate()}
-                  disabled={!selectedMentor || createProjectMutation.isPending}
-                  className="flex-1 rounded-xl font-bold px-8 shadow-lg hover:shadow-xl transition-all"
+                  disabled={!selectedServiceId || createProjectMutation.isPending}
+                  className="flex-1 rounded-xl font-bold h-12 shadow-lg hover:shadow-xl transition-all"
                   style={{ background: "var(--gradient-hero)" }}
                 >
                   {createProjectMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Confirm & Assign Mentor
+                  ยืนยันการจ้างงานและส่งรายละเอียด
                 </Button>
               </DialogFooter>
             </div>

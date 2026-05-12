@@ -19,6 +19,7 @@ import { Route as RetryRouteImport } from './routes/retry'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as ProjectTrackingRouteImport } from './routes/project-tracking'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
@@ -31,6 +32,7 @@ import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as TnUserIdRouteImport } from './routes/tn.$userId'
+import { Route as ProjectTrackingProjectIdRouteImport } from './routes/project-tracking.$projectId'
 import { Route as MentorTeamRouteImport } from './routes/mentor/team'
 import { Route as InternDashboardRouteImport } from './routes/intern/dashboard'
 import { Route as ChatConversationIdRouteImport } from './routes/chat/$conversationId'
@@ -85,6 +87,11 @@ const QuizRoute = QuizRouteImport.update({
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectTrackingRoute = ProjectTrackingRouteImport.update({
+  id: '/project-tracking',
+  path: '/project-tracking',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -147,6 +154,12 @@ const TnUserIdRoute = TnUserIdRouteImport.update({
   path: '/tn/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectTrackingProjectIdRoute =
+  ProjectTrackingProjectIdRouteImport.update({
+    id: '/$projectId',
+    path: '/$projectId',
+    getParentRoute: () => ProjectTrackingRoute,
+  } as any)
 const MentorTeamRoute = MentorTeamRouteImport.update({
   id: '/mentor/team',
   path: '/mentor/team',
@@ -184,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/project-tracking': typeof ProjectTrackingRouteWithChildren
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -197,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
   '/mentor/team': typeof MentorTeamRouteWithChildren
+  '/project-tracking/$projectId': typeof ProjectTrackingProjectIdRoute
   '/tn/$userId': typeof TnUserIdRoute
   '/chat/': typeof ChatIndexRoute
   '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
@@ -212,6 +227,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/project-tracking': typeof ProjectTrackingRouteWithChildren
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -225,6 +241,7 @@ export interface FileRoutesByTo {
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
   '/mentor/team': typeof MentorTeamRouteWithChildren
+  '/project-tracking/$projectId': typeof ProjectTrackingProjectIdRoute
   '/tn/$userId': typeof TnUserIdRoute
   '/chat': typeof ChatIndexRoute
   '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
@@ -242,6 +259,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/profile': typeof ProfileRoute
+  '/project-tracking': typeof ProjectTrackingRouteWithChildren
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -255,6 +273,7 @@ export interface FileRoutesById {
   '/chat/$conversationId': typeof ChatConversationIdRoute
   '/intern/dashboard': typeof InternDashboardRoute
   '/mentor/team': typeof MentorTeamRouteWithChildren
+  '/project-tracking/$projectId': typeof ProjectTrackingProjectIdRoute
   '/tn/$userId': typeof TnUserIdRoute
   '/chat/': typeof ChatIndexRoute
   '/mentor/team/$internUid': typeof MentorTeamInternUidRoute
@@ -273,6 +292,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/profile'
+    | '/project-tracking'
     | '/projects'
     | '/quiz'
     | '/reset-password'
@@ -286,6 +306,7 @@ export interface FileRouteTypes {
     | '/chat/$conversationId'
     | '/intern/dashboard'
     | '/mentor/team'
+    | '/project-tracking/$projectId'
     | '/tn/$userId'
     | '/chat/'
     | '/mentor/team/$internUid'
@@ -301,6 +322,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/profile'
+    | '/project-tracking'
     | '/projects'
     | '/quiz'
     | '/reset-password'
@@ -314,6 +336,7 @@ export interface FileRouteTypes {
     | '/chat/$conversationId'
     | '/intern/dashboard'
     | '/mentor/team'
+    | '/project-tracking/$projectId'
     | '/tn/$userId'
     | '/chat'
     | '/mentor/team/$internUid'
@@ -330,6 +353,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/profile'
+    | '/project-tracking'
     | '/projects'
     | '/quiz'
     | '/reset-password'
@@ -343,6 +367,7 @@ export interface FileRouteTypes {
     | '/chat/$conversationId'
     | '/intern/dashboard'
     | '/mentor/team'
+    | '/project-tracking/$projectId'
     | '/tn/$userId'
     | '/chat/'
     | '/mentor/team/$internUid'
@@ -360,6 +385,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   ProfileRoute: typeof ProfileRoute
+  ProjectTrackingRoute: typeof ProjectTrackingRouteWithChildren
   ProjectsRoute: typeof ProjectsRoute
   QuizRoute: typeof QuizRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -448,6 +474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project-tracking': {
+      id: '/project-tracking'
+      path: '/project-tracking'
+      fullPath: '/project-tracking'
+      preLoaderRoute: typeof ProjectTrackingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -532,6 +565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TnUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project-tracking/$projectId': {
+      id: '/project-tracking/$projectId'
+      path: '/$projectId'
+      fullPath: '/project-tracking/$projectId'
+      preLoaderRoute: typeof ProjectTrackingProjectIdRouteImport
+      parentRoute: typeof ProjectTrackingRoute
+    }
     '/mentor/team': {
       id: '/mentor/team'
       path: '/mentor/team'
@@ -582,6 +622,18 @@ const ChatRouteChildren: ChatRouteChildren = {
 
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 
+interface ProjectTrackingRouteChildren {
+  ProjectTrackingProjectIdRoute: typeof ProjectTrackingProjectIdRoute
+}
+
+const ProjectTrackingRouteChildren: ProjectTrackingRouteChildren = {
+  ProjectTrackingProjectIdRoute: ProjectTrackingProjectIdRoute,
+}
+
+const ProjectTrackingRouteWithChildren = ProjectTrackingRoute._addFileChildren(
+  ProjectTrackingRouteChildren,
+)
+
 interface MentorTeamRouteChildren {
   MentorTeamInternUidRoute: typeof MentorTeamInternUidRoute
 }
@@ -605,6 +657,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   ProfileRoute: ProfileRoute,
+  ProjectTrackingRoute: ProjectTrackingRouteWithChildren,
   ProjectsRoute: ProjectsRoute,
   QuizRoute: QuizRoute,
   ResetPasswordRoute: ResetPasswordRoute,

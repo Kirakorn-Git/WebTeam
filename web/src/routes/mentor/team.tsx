@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Users, FileText, CheckCircle, Clock } from "lucide-react";
+import { Loader2, Users, FileText, CheckCircle, Clock, Building2, Briefcase } from "lucide-react";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/mentor/team")({
   head: () => ({ meta: [{ title: "My Team — Botnoi Academy" }] }),
@@ -20,6 +22,7 @@ function MentorTeamPage() {
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState<any>(null);
   const [interns, setInterns] = useState<any[]>([]);
+  const [hiredProjects, setHiredProjects] = useState<any[]>([]);
   const [progressData, setProgressData] = useState<Record<string, { total: number; done: number }>>({});
   
   // Assign task modal
@@ -57,6 +60,21 @@ function MentorTeamPage() {
       }
 
       setTeam(teamData);
+
+      // Fetch hired projects for this mentor
+      const { data: projects, error: projectsError } = await supabase
+        .from("sme_projects")
+        .select(`
+          *,
+          sme:sme_uid(company_name, full_name, business_type),
+          service:service_id(title)
+        `)
+        .eq("mentor_uid", user.id)
+        .order("created_at", { ascending: false });
+      
+      if (!projectsError) {
+        setHiredProjects(projects || []);
+      }
 
       // Fetch members
       const { data: members, error: membersError } = await supabase
@@ -165,6 +183,57 @@ function MentorTeamPage() {
           </Button>
         </div>
 
+        {/* Hired Projects Section */}
+        <div className="mb-12">
+          <h2 className="text-xl font-black mb-6 flex items-center gap-2">
+            <Briefcase className="h-5 w-5 text-primary" /> Hired Projects (งานที่ถูกจ้าง)
+          </h2>
+          {hiredProjects.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {hiredProjects.map((project) => (
+                <div key={project.project_id} className="bg-white rounded-3xl p-6 border-2 border-zinc-100 hover:border-primary/20 transition-all shadow-sm group">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Badge className={cn(
+                          "rounded-lg font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 border",
+                          project.status === 'accepted' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                          project.status === 'completed' ? 'bg-green-100 text-green-700 border-green-200' :
+                          'bg-yellow-100 text-yellow-700 border-yellow-200'
+                        )}>
+                          {project.status === 'waiting' ? 'Waiting Confirmation' : project.status}
+                        </Badge>
+                        <span className="text-[10px] text-zinc-400 font-medium">
+                          {new Date(project.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <h3 className="font-black text-zinc-900 line-clamp-1">{project.service?.title || "Custom Project"}</h3>
+                      <p className="text-xs text-zinc-500 flex items-center gap-1 mt-1 font-bold">
+                        <Building2 className="h-3 w-3" /> {project.sme?.company_name || project.sme?.full_name}
+                      </p>
+                    </div>
+                    <Button variant="ghost" size="sm" className="rounded-xl font-bold text-primary hover:bg-primary/5" asChild>
+                      <Link to={`/project-tracking/${project.project_id}`}>
+                        Details
+                      </Link>
+                    </Button>
+                  </div>
+                  <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-100 text-xs text-zinc-600 leading-relaxed italic line-clamp-2">
+                    "{project.description}"
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-10 text-center border-2 border-dashed border-zinc-100">
+              <p className="text-zinc-400 font-medium italic">ยังไม่มีงานที่ถูกจ้างในขณะนี้</p>
+            </div>
+          )}
+        </div>
+
+        <h2 className="text-xl font-black mb-6 flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" /> Intern Progress (ความคืบหน้าของทีม)
+        </h2>
         <div className="grid gap-6">
           {interns.map((intern) => {
             const p = progressData[intern.uid] || { total: 0, done: 0 };

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
-import { Loader2, ChevronLeft, MapPin, Mail, Phone, Briefcase, Star, Clock, CheckCircle2, Users } from "lucide-react";
+import { Loader2, ChevronLeft, MapPin, Mail, Phone, Briefcase, Star, Clock, CheckCircle2, Users, Building2, Zap, Rocket, Gem, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/editor/MarkdownRenderer";
 import { ReviewSection } from "@/components/reviews/ReviewSection";
@@ -9,6 +9,19 @@ import { getOrCreateConversation } from "@/lib/chat";
 import { fetchServiceReviews } from "@/lib/reviews";
 import { toast } from "sonner";
 import { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
+
+const REQUIREMENT_OPTIONS = [
+  { id: "line_oa", label: "LINE Official Account" },
+  { id: "line_chatbot", label: "LINE Chatbot" },
+  { id: "website", label: "Website" },
+  { id: "admin_dashboard", label: "Admin Dashboard" },
+  { id: "data_analytics", label: "Data Analytics" },
+];
 
 export const Route = createFileRoute("/services/$userId/$slug")({
   head: () => ({ meta: [{ title: "Service Details — Botnoi Academy" }] }),
@@ -107,6 +120,12 @@ function ServiceDetail() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [role, setRole] = useState<string>("");
   const [isStartingChat, setIsStartingChat] = useState(false);
+  
+  // Hiring state
+  const [isHireModalOpen, setIsHireModalOpen] = useState(false);
+  const [description, setDescription] = useState("");
+  const [selectedRequirements, setSelectedRequirements] = useState<string[]>([]);
+  const [smeProfile, setSmeProfile] = useState<any>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -115,6 +134,9 @@ function ServiceDetail() {
         supabase.from('users').select('role').eq('uid', session.user.id).single().then(({ data }) => {
           if (data) setRole(data.role);
         });
+        supabase.from('sme_profiles').select('*').eq('uid', session.user.id).maybeSingle().then(({ data }) => {
+          if (data) setSmeProfile(data);
+        });
       }
     });
   }, []);
@@ -122,6 +144,35 @@ function ServiceDetail() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["service", userId, slug],
     queryFn: () => fetchServiceData(userId, slug),
+  });
+
+  const hireTeamMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentUser || !data?.service) return;
+
+      const { error } = await supabase
+        .from("sme_projects")
+        .insert({
+          sme_uid: currentUser.id,
+          mentor_uid: data.team?.mentor_uid || data.service.uid,
+          service_id: data.service.service_id,
+          description,
+          requirements: selectedRequirements,
+          package_plan: smeProfile?.package_plan || "Free",
+          status: "pending"
+        });
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Hiring request submitted! Waiting for admin review.");
+      setIsHireModalOpen(false);
+      setDescription("");
+      setSelectedRequirements([]);
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Failed to submit hiring request");
+    }
   });
 
   if (isLoading) {
@@ -247,7 +298,38 @@ function ServiceDetail() {
                 </div>
               </div>
 
-              {role === 'SME' ? (
+              {role === "SME" ? (
+                <div className="space-y-4">
+                  <Button 
+                    size="lg" 
+                    className="w-full mt-8 rounded-xl font-black text-xl shadow-xl hover:scale-[1.05] transition-all text-white h-16" 
+                    style={{ background: "var(--gradient-hero)" }}
+                    onClick={() => setIsHireModalOpen(true)}
+                  >
+                    Hire this team
+                  </Button>
+                  <Button 
+                    variant="outline"
+                    className="w-full rounded-xl font-bold"
+                    onClick={async () => {
+                      if (!currentUser) return;
+                      setIsStartingChat(true);
+                      try {
+                        const convId = await getOrCreateConversation(currentUser.id, chatTargetUid, service.service_id);
+                        navigate({ to: `/chat/${convId}` });
+                      } catch (error) {
+                        toast.error("Failed to start chat");
+                      } finally {
+                        setIsStartingChat(false);
+                      }
+                    }}
+                    disabled={isStartingChat}
+                  >
+                    {isStartingChat ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <MessageCircle className="mr-2 h-5 w-5" />}
+                    Chat with Team
+                  </Button>
+                </div>
+              ) : currentUser ? (
                 <Button 
                   size="lg" 
                   className="w-full mt-8 rounded-xl font-bold text-lg shadow-lg hover:scale-[1.02] transition-transform text-white" 
@@ -360,6 +442,118 @@ function ServiceDetail() {
           </div>
         )}
       </main>
+
+      <Dialog open={isHireModalOpen} onOpenChange={setIsHireModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-[2rem]">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-black">Hire This Team</DialogTitle>
+            <DialogDescription>
+              Submit your project requirements to {fullName}. Our team will review and get back to you.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label className="text-zinc-500 text-xs font-bold uppercase tracking-wider">SME Information</Label>
+                <div className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 border border-zinc-100">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Building2 className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-zinc-900">{smeProfile?.company_name || "Loading..."}</p>
+                    <p className="text-xs text-zinc-500">{smeProfile?.full_name}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Your Plan</Label>
+                <div className="flex items-center gap-3 p-4 rounded-2xl bg-primary/5 border border-primary/10">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                    {smeProfile?.package_plan === 'Pro SME' ? <Gem className="h-5 w-5 text-primary" /> :
+                     smeProfile?.package_plan === 'Pro' ? <Rocket className="h-5 w-5 text-primary" /> :
+                     smeProfile?.package_plan === 'Basic' ? <Star className="h-5 w-5 text-primary" /> :
+                     <Zap className="h-5 w-5 text-primary" />}
+                  </div>
+                  <div>
+                    <p className="font-bold text-primary">{smeProfile?.package_plan || "Free"} Plan</p>
+                    <p className="text-xs text-zinc-500">Service cost depends on your plan</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description" className="font-bold">Project Description</Label>
+              <Textarea 
+                id="description"
+                placeholder="Describe your project goals, target audience, and any specific features you need..."
+                className="min-h-[150px] rounded-2xl border-2 focus-visible:ring-primary"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <Label className="font-bold">Specific Requirements</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {REQUIREMENT_OPTIONS.map((opt) => (
+                  <div 
+                    key={opt.id}
+                    className={cn(
+                      "flex items-center space-x-3 p-4 rounded-2xl border-2 transition-all cursor-pointer",
+                      selectedRequirements.includes(opt.id) 
+                        ? "border-primary bg-primary/5 shadow-sm" 
+                        : "border-zinc-100 hover:border-zinc-200"
+                    )}
+                    onClick={() => {
+                      setSelectedRequirements(prev => 
+                        prev.includes(opt.id) ? prev.filter(r => r !== opt.id) : [...prev, opt.id]
+                      );
+                    }}
+                  >
+                    <Checkbox 
+                      id={opt.id} 
+                      checked={selectedRequirements.includes(opt.id)}
+                      onCheckedChange={() => {
+                        setSelectedRequirements(prev => 
+                          prev.includes(opt.id) ? prev.filter(r => r !== opt.id) : [...prev, opt.id]
+                        );
+                      }}
+                      className="rounded-md border-2"
+                    />
+                    <Label 
+                      htmlFor={opt.id} 
+                      className="flex-1 cursor-pointer font-bold text-zinc-700"
+                    >
+                      {opt.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <DialogFooter className="pt-4">
+              <Button 
+                variant="outline"
+                onClick={() => setIsHireModalOpen(false)}
+                className="rounded-xl font-bold"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={() => hireTeamMutation.mutate()}
+                disabled={!description || selectedRequirements.length === 0 || hireTeamMutation.isPending}
+                className="rounded-xl font-black px-8 shadow-lg"
+                style={{ background: "var(--gradient-hero)" }}
+              >
+                {hireTeamMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Confirm Hiring Request
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
